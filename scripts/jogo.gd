@@ -23,6 +23,13 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1)
 		args[p[0]] = p[1] if p.size() > 1 else "1"
+	if OS.has_feature("web"):
+		# na web, os mesmos parâmetros vêm da URL: index.html?auto=camera&cenario=muro
+		var busca = JavaScriptBridge.eval("window.location.search", true)
+		if typeof(busca) == TYPE_STRING:
+			for par in String(busca).trim_prefix("?").split("&", false):
+				var kv := par.split("=", true, 1)
+				args[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else "1"
 	multiplayer.peer_connected.connect(_peer_entrou)
 	multiplayer.peer_disconnected.connect(_peer_saiu)
 	multiplayer.connected_to_server.connect(func(): conexao_mudou.emit("Conectado! Escolha seu personagem."))

@@ -417,6 +417,58 @@ func _rodar() -> void:
 	partida = null
 	await frames(2)
 
+	print("== Câmera de combate ==")
+	for caso in [["muro norte, câmera do lado de fora", Vector3(-3, 0.05, -Arena.APOTEMA + 1.2), PI],
+			["canto com pilar, câmera apontada para o canto", Vector3(-Arena.APOTEMA, 0, -Arena.APOTEMA * 0.4142) + Vector3(0.924, 0, 0.383) * 1.7, atan2(-0.924, -0.383)],
+			["coluna da entrada, câmera do lado de fora", Vector3(-Arena.APOTEMA + 1.25, 0.05, 3.6), -PI * 0.5]]:
+		if partida:
+			partida.queue_free()
+			await frames(1)
+		partida = Partida.new()
+		get_tree().root.add_child(partida)
+		partida.iniciar({"modo": "local", "kits": ["arqueiro", "golem"], "local_idx": 0, "bots": [false, false]})
+		var ar := partida.lutadores[0]
+		por(ar, Vector3(caso[1].x, 0.05, caso[1].z), caso[2])
+		por(partida.lutadores[1], Vector3(0, 0.05, 0), 0)
+		partida.cam_yaw = caso[2]
+		partida.cam_pitch = -8.0
+		await frames(90)
+		var c3 := partida.camera.global_position
+		var esp := partida.get_world_3d().direct_space_state
+		var esf := SphereShape3D.new()
+		esf.radius = 0.15
+		var qs := PhysicsShapeQueryParameters3D.new()
+		qs.shape = esf
+		qs.transform = Transform3D(Basis.IDENTITY, c3)
+		qs.collision_mask = 1
+		var dentro := not esp.intersect_shape(qs, 1).is_empty()
+		var no_quadro := partida.camera.is_position_in_frustum(ar.global_position + Vector3.UP * 0.8)
+		ok("câmera mostra o Arqueiro: " + caso[0], partida.cam.vis_atual >= 0.66 and no_quadro and not dentro,
+			"visível %.0f%%, dist %.1f, alt %.1f" % [partida.cam.vis_atual * 100, partida.cam.dist, partida.cam.alt])
+		ok("mira continua alinhada ao toque: " + caso[0], absf(angle_difference(atan2(-(-partida.camera.global_transform.basis.z).x, -(-partida.camera.global_transform.basis.z).z), partida.cam_yaw)) < 0.02)
+	# cobertura bloqueia flecha mesmo com a câmera se reposicionando
+	var cb := Arena.COBERTURAS[1] as Vector3
+	var ar2 := partida.lutadores[0]
+	var gb := partida.lutadores[1]
+	por(ar2, Vector3(cb.x, 0.05, cb.z - 4.0), PI)
+	por(gb, Vector3(cb.x, 0.05, cb.z + 2.4), 0)
+	partida.cam_yaw = PI
+	await frames(30)
+	var vg := gb.vida
+	ar2.entrada.yaw_camera = PI
+	apertar(ar2, 0)
+	await frames(80)
+	ok("cobertura bloqueia flecha com a câmera reposicionada", gb.vida == vg and partida.cam.dist < 5.0, "dist câmera %.1f" % partida.cam.dist)
+	# derrota: enquadramento limpo da arena antes do menu
+	gb.global_position = ar2.global_position + Vector3(0, 0, 1.6)
+	ar2.receber_dano(999, gb)
+	await frames(100)
+	var cam_fim := partida.camera.global_position
+	ok("derrota: câmera sobe e enquadra a arena", partida.cam.fim and cam_fim.y > 3.0 and partida.camera.is_position_in_frustum(ar2.global_position) and partida.camera.is_position_in_frustum(gb.global_position), "altura %.1f" % cam_fim.y)
+	partida.queue_free()
+	partida = null
+	await frames(2)
+
 	print("== Fim de partida e revanche ==")
 	await nova("pantera", "arqueiro")
 	lg = duelo(2.4)

@@ -59,6 +59,12 @@ func _ready() -> void:
 			_tela_selecao()
 		"vitrine":
 			_vitrine(a.get("vista", "costas"))
+		"camera":
+			escolha = ["arqueiro", "golem"]
+			_iniciar_local()
+			var roteiro: Node = load("res://scripts/debug/cenario_camera.gd").new()
+			partida.add_child(roteiro)
+			roteiro.configurar(partida, a.get("cenario", "muro"))
 		_:
 			_tela_menu()
 

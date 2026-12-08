@@ -18,7 +18,7 @@ var lutadores: Array[Lutador] = []
 var bots := {}                  # idx -> Bot
 var controles: Node             # ControlesToque
 var rig: Node3D
-var braco: SpringArm3D
+var cam: CameraCombate
 var camera: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -14.0
@@ -91,6 +91,8 @@ func reiniciar() -> void:
 	vencedor = -1
 	cam_yaw = arena.spawn_yaw[local_idx]
 	cam_pitch = -14.0
+	if cam:
+		cam.reiniciar()
 	for b in bots.values():
 		b.resetar()
 
@@ -98,21 +100,11 @@ func reiniciar() -> void:
 # ------------------------------------------------------------------ câmera
 
 func _criar_camera() -> void:
-	rig = Node3D.new()
-	rig.name = "CameraRig"
-	add_child(rig)
-	braco = SpringArm3D.new()
-	braco.spring_length = 5.2
-	braco.collision_mask = 1
-	braco.margin = 0.25
-	var esfera := SphereShape3D.new()
-	esfera.radius = 0.25
-	braco.shape = esfera
-	rig.add_child(braco)
-	camera = Camera3D.new()
-	camera.fov = 68.0
-	camera.current = true
-	braco.add_child(camera)
+	cam = CameraCombate.new()
+	add_child(cam)
+	cam.configurar(self)
+	camera = cam.camera
+	rig = cam
 	_mira_preview = MeshInstance3D.new()
 	_mira_preview.mesh = _malha_anel(1.0, 0.82)
 	var m := StandardMaterial3D.new()
@@ -131,15 +123,10 @@ func girar_camera(delta: Vector2) -> void:
 
 
 func _atualizar_camera(dt: float) -> void:
-	if rig == null:
+	if cam == null:
 		return
 	var l := lutador_local()
-	var alvo := l.global_position + Vector3.UP * (l.kit.altura * 0.85 + 0.35)
-	rig.global_position = rig.global_position.lerp(alvo, minf(1.0, 14.0 * dt)) if rig.global_position != Vector3.ZERO else alvo
-	rig.rotation = Vector3(0, cam_yaw, 0)
-	braco.rotation_degrees.x = cam_pitch
-	braco.position = Vector3(0.55, 0, 0)   # ombro: personagem levemente à esquerda
-	braco.spring_length = 5.2 + (1.2 if l.kit.id == "golem" else 0.0)
+	cam.atualizar(dt)
 	# oponente entre a câmera e o personagem: fica translúcido em vez de tapar a tela
 	var o := l.oponente
 	if o and o.visual and camera:
@@ -182,6 +169,8 @@ func mostrar_mira(ativo: bool, pos: Vector3, raio: float) -> void:
 func _physics_process(dt: float) -> void:
 	tempo += dt
 	_frame += 1
+	if cam:
+		cam.resolver(dt)
 	if modo == "cliente":
 		_enviar_entrada()
 		return
@@ -241,7 +230,9 @@ func _ao_morrer(quem: Lutador) -> void:
 	_registrar("fim", {"vencedor": vencedor})
 	if modo == "host":
 		_fim_rede.rpc(vencedor)
-	get_tree().create_timer(1.4).timeout.connect(func(): terminou.emit(vencedor))
+	if cam:
+		cam.entrar_fim()   # enquadramento limpo da arena antes do menu
+	get_tree().create_timer(2.0).timeout.connect(func(): terminou.emit(vencedor))
 
 
 # ------------------------------------------------------------------ projéteis e áreas
@@ -670,7 +661,9 @@ func _fim_rede(v: int) -> void:
 	acabou = true
 	vencedor = v
 	_registrar("fim", {"vencedor": v})
-	get_tree().create_timer(1.4).timeout.connect(func(): terminou.emit(v))
+	if cam:
+		cam.entrar_fim()
+	get_tree().create_timer(2.0).timeout.connect(func(): terminou.emit(v))
 
 
 var _cont_local := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])

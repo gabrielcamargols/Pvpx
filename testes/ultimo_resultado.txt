@@ -5,9 +5,7 @@ Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
 == Colisões ==
   OK     cobertura bloqueia o corpo  (x=-7.55)
   OK     entrada/muro seguram o lutador na arena  (x=-13.76)
-WARNING: Jolt Physics job system exceeded the maximum number of jobs. This should not happen. Please report this. Waiting for jobs to become available...
-     at: CreateJob (modules/jolt_physics/spaces/jolt_job_system.cpp:123)
-  OK     muro norte segura o lutador  (z=13.01)
+  OK     muro norte segura o lutador  (z=12.93)
   OK     lutadores não se atravessam  (p=0.20 g=1.50)
   OK     chão: ninguém cai
 == Pantera ==
@@ -63,6 +61,15 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
   OK     um WorldEnvironment com céu e tonemapper AgX
   OK     luz ambiente ligada
   OK     todas as malhas visíveis pela câmera (layers/cull_mask/far)  (615 malhas)
+== Câmera de combate ==
+  OK     câmera mostra o Arqueiro: muro norte, câmera do lado de fora  (visível 67%, dist 1.6, alt 0.6)
+  OK     mira continua alinhada ao toque: muro norte, câmera do lado de fora
+  OK     câmera mostra o Arqueiro: canto com pilar, câmera apontada para o canto  (visível 100%, dist 1.6, alt 1.2)
+  OK     mira continua alinhada ao toque: canto com pilar, câmera apontada para o canto
+  OK     câmera mostra o Arqueiro: coluna da entrada, câmera do lado de fora  (visível 67%, dist 1.6, alt 0.6)
+  OK     mira continua alinhada ao toque: coluna da entrada, câmera do lado de fora
+  OK     cobertura bloqueia flecha com a câmera reposicionada  (dist câmera 4.8)
+  OK     derrota: câmera sobe e enquadra a arena  (altura 5.3)
 == Fim de partida e revanche ==
   OK     vida zerada encerra a partida
   OK     vencedor identificado (sinal terminou)
@@ -73,10 +80,10 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
      pantera x arqueiro: venceu arqueiro em 16s
      golem x pantera: venceu golem em 20s
      golem x golem: venceu golem em 34s
-     golem x arqueiro: venceu golem em 10s
-     arqueiro x pantera: venceu arqueiro em 19s
+     golem x arqueiro: venceu golem em 9s
+     arqueiro x pantera: venceu arqueiro em 18s
      arqueiro x golem: venceu golem em 11s
-     arqueiro x arqueiro: venceu arqueiro em 24s
+     arqueiro x arqueiro: venceu arqueiro em 15s
   OK     partidas bot x bot terminam com vencedor  (9/9)
-RESULTADO: 60/60
+RESULTADO: 68/68
 EXIT 0

@@ -172,6 +172,11 @@ func preencher(e: Lutador.Entrada, p: Partida) -> void:
 func _process(dt: float) -> void:
 	if partida == null:
 		return
+	visible = not partida.acabou   # na derrota/vitória, a tela fica limpa para o enquadramento final
+	if not visible:
+		_dedos.clear()
+		_joy_vetor = Vector2.ZERO
+		return
 	if _cam_delta != Vector2.ZERO:
 		partida.girar_camera(_cam_delta)
 		_cam_delta = Vector2.ZERO

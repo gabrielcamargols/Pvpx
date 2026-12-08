@@ -140,7 +140,8 @@ func _muros() -> void:
 			var l: float = t[1]
 			Estilo.peca(self, Estilo.caixa(l, ALTURA_MURO, 0.8), C_MURO, c + Vector3(0, ALTURA_MURO * 0.5, 0), Vector3(0, rad_to_deg(ang), 0))
 			Estilo.peca(self, Estilo.caixa(l, 0.18, 0.95), C_MURO_CLARO, c + Vector3(0, ALTURA_MURO + 0.09, 0), Vector3(0, rad_to_deg(ang), 0))
-			_col_caixa(c + Vector3(0, ALTURA_MURO * 0.5, 0), Vector3(l, ALTURA_MURO, 0.8), ang)
+			# colisor com a altura do visual (muro + tampa): a câmera usa esta geometria para saber o que tapa a visão
+			_col_caixa(c + Vector3(0, (ALTURA_MURO + 0.18) * 0.5, 0), Vector3(l, ALTURA_MURO + 0.18, 0.95), ang)
 			# hera
 			var n := int(l / 4.0)
 			for j in n:

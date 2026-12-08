@@ -28,6 +28,20 @@ para testar: **WASD** move, **Espaço** = ataque, **1–4** = ações, **Q** = b
 - **Jogar com um amigo (mesma rede Wi-Fi):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
   Porta usada: 7777 (UDP).
 
+## Câmera de combate
+
+`scripts/camera_combate.gd`. Além de não atravessar o cenário, a câmera confere se enxerga o
+**corpo** do personagem (pés, tronco e cabeça). Quando um muro, pilar ou cobertura entra na
+frente, ela se aproxima rápido; se ainda estiver apertado (cantos), sobe um pouco e olha por
+cima. Quando o caminho libera, volta devagar à distância normal. O ângulo continua sendo o do
+seu toque, então a mira e a direção do movimento não mudam. Na vitória/derrota, os controles
+somem e a câmera sobe para um enquadramento da arena com os dois lutadores antes do menu.
+
+Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gira):
+- no navegador: `https://gabrielcamargols.github.io/Pvpx/?auto=camera&cenario=pilar`
+  (cenários: `muro`, `canto`, `pilar`, `esquiva`, `derrota`)
+- no PC: `godot --path . -- --auto=camera --cenario=pilar`
+
 ## Controles por toque
 
 | Área | Função |
