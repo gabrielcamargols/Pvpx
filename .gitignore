@@ -1,0 +1,4 @@
+.godot/
+*.import.tmp
+.agent_out/
+*.tmp

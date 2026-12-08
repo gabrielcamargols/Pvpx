@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_5gxtv"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_w3bfb"]
+[ext_resource type="PackedScene" path="res://personagens/golem/golem_visual.tscn" id="3_17d3u"]
+
+[sub_resource type="Resource" id="Resource_jxdtl"]
+script = ExtResource("1_5gxtv")
+nome = "Soco"
+icone = "SOCO"
+recarga = 0.8
+alcance = 2.8
+angulo = 80.0
+preparo = 0.26
+duracao = 0.62
+
+[sub_resource type="Resource" id="Resource_toy4e"]
+script = ExtResource("1_5gxtv")
+nome = "Terra"
+icone = "TERRA"
+recarga = 7.0
+dano = 18.0
+alcance = 2.5
+angulo = 70.0
+duracao = 0.7
+recuperacao = 0.9
+atordoamento = 0.5
+
+[sub_resource type="Resource" id="Resource_4fkdj"]
+script = ExtResource("1_5gxtv")
+nome = "Ar"
+icone = "AR"
+recarga = 8.0
+dano = 5.0
+duracao = 1.3
+raio = 3.0
+extra = 0.3
+
+[sub_resource type="Resource" id="Resource_sfxjy"]
+script = ExtResource("1_5gxtv")
+nome = "Água"
+icone = "ÁGUA"
+recarga = 9.0
+dano = 9.0
+alcance = 14.0
+preparo = 0.55
+duracao = 0.85
+raio = 1.7
+velocidade = 11.0
+lentidao = 0.45
+lentidao_duracao = 2.5
+
+[sub_resource type="Resource" id="Resource_lm500"]
+script = ExtResource("1_5gxtv")
+nome = "Fogo — Berserk"
+icone = "FOGO"
+recarga = 20.0
+dano = 8.0
+duracao = 4.0
+raio = 1.0
+velocidade = 8.5
+extra = 0.45
+
+[resource]
+script = ExtResource("2_w3bfb")
+id = "golem"
+nome = "Golem Elemental"
+classe = "Tanque"
+vida = 150.0
+velocidade = 4.6
+raio = 0.85
+altura = 2.4
+visual = ExtResource("3_17d3u")
+cor_hud = Color(0.8, 0.78, 0.86, 1)
+basico = SubResource("Resource_jxdtl")
+h1 = SubResource("Resource_toy4e")
+h2 = SubResource("Resource_4fkdj")
+h3 = SubResource("Resource_sfxjy")
+h4 = SubResource("Resource_lm500")

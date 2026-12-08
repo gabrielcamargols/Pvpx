@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_d2ho6"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_vtt8e"]
+[ext_resource type="PackedScene" path="res://personagens/pantera/pantera_visual.tscn" id="3_ud33d"]
+
+[sub_resource type="Resource" id="Resource_s0y8a"]
+script = ExtResource("1_d2ho6")
+nome = "Espada"
+icone = "ESP"
+recarga = 0.5
+dano = 9.0
+alcance = 2.3
+angulo = 110.0
+preparo = 0.14
+duracao = 0.42
+
+[sub_resource type="Resource" id="Resource_yla0l"]
+script = ExtResource("1_d2ho6")
+nome = "Investida"
+icone = "INV"
+recarga = 6.0
+dano = 16.0
+alcance = 9.0
+angulo = 80.0
+preparo = 0.15
+duracao = 0.42
+recuperacao = 1.2
+
+[sub_resource type="Resource" id="Resource_v8khr"]
+script = ExtResource("1_d2ho6")
+nome = "Cabo"
+icone = "CABO"
+recarga = 5.0
+dano = 6.0
+alcance = 1.7
+angulo = 70.0
+preparo = 0.1
+duracao = 0.38
+atordoamento = 1.0
+extra = 22.0
+
+[sub_resource type="Resource" id="Resource_uy72w"]
+script = ExtResource("1_d2ho6")
+nome = "Esquiva"
+icone = "ESQ"
+recarga = 3.5
+alcance = 3.8
+duracao = 0.28
+
+[sub_resource type="Resource" id="Resource_27cib"]
+script = ExtResource("1_d2ho6")
+nome = "Golpe Carregado"
+icone = "ULT"
+recarga = 16.0
+dano = 34.0
+alcance = 3.3
+angulo = 150.0
+preparo = 0.95
+
+[resource]
+script = ExtResource("2_vtt8e")
+vida = 120.0
+velocidade = 6.2
+visual = ExtResource("3_ud33d")
+cor_hud = Color(0.55, 0.62, 0.75, 1)
+basico = SubResource("Resource_s0y8a")
+h1 = SubResource("Resource_yla0l")
+h2 = SubResource("Resource_v8khr")
+h3 = SubResource("Resource_uy72w")
+h4 = SubResource("Resource_27cib")

@@ -1,0 +1,74 @@
+# PvPx — protótipo jogável (Godot 4.7)
+
+Arena 1v1 em terceira pessoa para celular. Três personagens: Pantera Cinza, Golem Elemental e Arqueiro.
+
+## Como abrir
+
+1. Instale o **Godot 4.7** (versão padrão, sem C#).
+2. No Gerenciador de Projetos: **Importar** → escolha `PvPx/Jogo/project.godot`.
+3. Aperte **F5** (ou o botão ▶). Na primeira abertura o Godot importa os arquivos; isso leva alguns segundos.
+
+No PC, o mouse funciona como toque (arrastar = câmera, clicar = botões). Também dá para usar o teclado
+para testar: **WASD** move, **Espaço** = ataque, **1–4** = ações, **Q** = botão de elemento do Golem.
+
+## Modos
+
+- **Treino (contra o computador):** escolha o seu personagem e o do oponente → LUTAR!
+- **Jogar com um amigo (mesma rede Wi-Fi):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
+  Porta usada: 7777 (UDP).
+
+## Controles por toque
+
+| Área | Função |
+|---|---|
+| Metade esquerda | Joystick dinâmico (aparece onde o polegar encostar) |
+| Arrastar na metade direita | Gira a câmera (mira) |
+| Botão grande vermelho | Ataque básico |
+| 4 botões em arco | As quatro ações do personagem; o último (roxo) é a ultimate |
+| Botão "II" no topo | Pausa |
+
+- Os ataques saem para onde a câmera aponta. Se o oponente estiver perto do centro da tela, uma ajuda de mira de 22° corrige o golpe.
+- **Golem — fortificação elemental:** toque em **ELEM.** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.
+- **Arqueiro — Chuva de Flechas:** o primeiro toque em CHUVA entra no modo mira (aparece um círculo amarelo que segue a câmera); o segundo toque dispara. No jogo, um círculo vermelho avisa onde as flechas vão cair.
+
+## Balanceamento
+
+Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres` e `dados/arqueiro.tres`. Abra o arquivo no Inspector e edite vida, velocidade e, em cada ação, recarga, dano, alcance, preparo, duração, recuperação, raio, atordoamento e lentidão. O comentário de cada kit em `tools/gerar_kits.gd` diz o que o campo `extra` significa em cada ação.
+
+## Modelos e o que é provisório
+
+Detalhes em `docs/criterios_visuais.md`.
+
+- **Pantera:** o corpo, o rosto e o peitoral vêm do seu Blender (`assets/pantera/pantera_cinza.glb`). Ombreiras, braçadeiras, cinto, costas, saiote, botas e espada são **provisórios**, feitos em código.
+- **Abas vermelhas:** `AbaFrente` e `AbaTras` são malhas independentes, cada uma ligada a uma cadeia própria de 3 ossos (`Quadril → AbaFrente_1..3` e `Quadril → AbaTras_1..3`) dentro do `Skeleton3D` "EsqueletoAbas". Elas já balançam com o movimento.
+- **Golem e Arqueiro:** modelos e animações **provisórios**, feitos em código.
+- **Para trocar um modelo:** substitua a cena `personagens/<nome>/<nome>_visual.tscn` ou aponte o campo *Visual* do `.tres` para a cena nova. O script do modelo pode estender `VisualBase` e tocar um AnimationPlayer em `animar()`.
+
+## Testes automáticos
+
+```
+godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
+```
+São 54 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas e a onda, fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+
+Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
+```
+godot --headless --path . -- --auto=host --kit=golem --bot --revanche=1 --sair-apos=75 --resultado=host.json
+godot --headless --path . -- --auto=join --ip=127.0.0.1 --kit=arqueiro --bot --revanche=1 --sair-apos=75 --resultado=cliente.json
+```
+
+## Estrutura
+
+```
+cenas/main.tscn            cena inicial (menus e partida)
+scripts/partida.gd         regras da partida, projéteis, efeitos, rede (host autoritativo)
+scripts/lutador.gd         movimento e todas as habilidades
+scripts/arena.gd           clareira octogonal (gerada em código a partir do concept)
+scripts/ui/controles_toque.gd   controles por toque e HUD
+scripts/bot.gd             oponente do treino
+scripts/jogo.gd            autoload: kits, sala de rede, revanche
+dados/*.tres               valores editáveis de cada personagem
+personagens/*/             modelos (cena + script)
+docs/                      referências, critérios visuais, capturas
+testes/                    testes automáticos
+```

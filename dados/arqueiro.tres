@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_84hc4"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_rprbf"]
+[ext_resource type="PackedScene" path="res://personagens/arqueiro/arqueiro_visual.tscn" id="3_rakrv"]
+
+[sub_resource type="Resource" id="Resource_rxyhv"]
+script = ExtResource("1_84hc4")
+nome = "Flecha"
+icone = "ARCO"
+recarga = 0.3
+dano = 12.0
+alcance = 40.0
+preparo = 0.6
+duracao = 0.75
+velocidade = 42.0
+
+[sub_resource type="Resource" id="Resource_1lke4"]
+script = ExtResource("1_84hc4")
+nome = "Disparo Triplo"
+icone = "x3"
+recarga = 4.5
+dano = 6.0
+alcance = 35.0
+preparo = 0.12
+duracao = 0.45
+velocidade = 38.0
+extra = 4.0
+
+[sub_resource type="Resource" id="Resource_tqrcj"]
+script = ExtResource("1_84hc4")
+nome = "Adaga"
+icone = "ADAGA"
+recarga = 1.2
+dano = 6.0
+alcance = 1.6
+angulo = 100.0
+preparo = 0.07
+duracao = 0.28
+
+[sub_resource type="Resource" id="Resource_scce2"]
+script = ExtResource("1_84hc4")
+nome = "Esquiva Longa"
+icone = "SALTO"
+recarga = 5.0
+alcance = 6.5
+duracao = 0.42
+lentidao_duracao = 2.0
+extra = 0.4
+
+[sub_resource type="Resource" id="Resource_y2qhs"]
+script = ExtResource("1_84hc4")
+nome = "Chuva de Flechas"
+icone = "CHUVA"
+recarga = 15.0
+dano = 5.0
+alcance = 16.0
+preparo = 0.35
+duracao = 1.25
+raio = 3.3
+extra = 0.9
+
+[resource]
+script = ExtResource("2_rprbf")
+id = "arqueiro"
+nome = "Arqueiro"
+classe = "Atirador"
+vida = 90.0
+velocidade = 6.8
+raio = 0.38
+altura = 1.55
+visual = ExtResource("3_rakrv")
+cor_hud = Color(0.35, 0.6, 0.35, 1)
+basico = SubResource("Resource_rxyhv")
+h1 = SubResource("Resource_1lke4")
+h2 = SubResource("Resource_tqrcj")
+h3 = SubResource("Resource_scce2")
+h4 = SubResource("Resource_y2qhs")

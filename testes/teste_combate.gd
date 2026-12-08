@@ -1,0 +1,434 @@
+extends Node
+## Testes automáticos do combate (sem janela):
+##   godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
+## Saída: uma linha por teste e o resumo "RESULTADO: X/Y". Código de saída 1 se algo falhar.
+
+var resultados := []
+var partida: Partida
+
+
+func _ready() -> void:
+	_rodar.call_deferred()
+
+
+func ok(nome: String, cond: bool, detalhe := "") -> void:
+	resultados.append([nome, cond, detalhe])
+	print(("  OK   " if cond else "  FALHA") + "  " + nome + ("  (" + detalhe + ")" if detalhe != "" else ""))
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func nova(k0: String, k1: String) -> Partida:
+	if partida:
+		partida.queue_free()
+		await frames(1)
+	partida = Partida.new()
+	get_tree().root.add_child(partida)
+	partida.iniciar({"modo": "teste", "kits": [k0, k1], "local_idx": 0, "bots": [false, false]})
+	await frames(3)
+	return partida
+
+
+func por(l: Lutador, pos: Vector3, yaw: float) -> void:
+	l.global_position = pos
+	l.yaw = yaw
+	l.rotation.y = yaw
+	l.velocity = Vector3.ZERO
+	l.entrada.mover = Vector2.ZERO
+	l.entrada.yaw_camera = yaw
+	l.entrada.yaw_mira = yaw
+
+
+func olhar(de: Vector3, para: Vector3) -> float:
+	var d := para - de
+	return atan2(-d.x, -d.z)
+
+
+func apertar(l: Lutador, bit: int) -> void:
+	l.entrada.pressionado |= 1 << bit
+
+
+## Coloca A e B frente a frente a uma distância (entre centros), no eixo X, longe das coberturas.
+func duelo(dist: float) -> Array:
+	var a := partida.lutadores[0]
+	var b := partida.lutadores[1]
+	por(a, Vector3(-dist * 0.5, 0.05, 0), -PI * 0.5)
+	por(b, Vector3(dist * 0.5, 0.05, 0), PI * 0.5)
+	return [a, b]
+
+
+func _rodar() -> void:
+	print("== Seleção e início ==")
+	ok("três kits carregados", Jogo.kits.size() == 3 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null)
+	var combos := 0
+	for a in Jogo.ORDEM:
+		for b in Jogo.ORDEM:
+			await nova(a, b)
+			await frames(10)
+			if partida.lutadores.size() == 2 and partida.lutadores[0].kit.id == a and partida.lutadores[1].kit.id == b and not partida.acabou:
+				combos += 1
+	ok("as 9 combinações iniciam a partida", combos == 9, "%d/9" % combos)
+
+	print("== Colisões ==")
+	await nova("pantera", "golem")
+	var p := partida.lutadores[0]
+	var c0: Vector3 = Arena.COBERTURAS[0]
+	por(p, Vector3(c0.x - 3.0, 0.05, c0.z), -PI * 0.5)
+	p.entrada.mover = Vector2(0, 1)
+	await frames(120)
+	ok("cobertura bloqueia o corpo", p.global_position.x < c0.x - Arena.TAM_COBERTURA.x * 0.5 - p.kit.raio + 0.15, "x=%.2f" % p.global_position.x)
+	por(p, Vector3(-8, 0.05, 0), -PI * 0.5)
+	p.entrada.mover = Vector2(0, -1)   # para trás = rumo à entrada oeste
+	await frames(240)
+	ok("entrada/muro seguram o lutador na arena", absf(p.global_position.x) < Arena.APOTEMA + 0.5, "x=%.2f" % p.global_position.x)
+	por(p, Vector3(0, 0.05, -6), PI)
+	p.entrada.mover = Vector2(0, 1)
+	await frames(200)
+	ok("muro norte segura o lutador", p.global_position.z > -Arena.APOTEMA, "z=%.2f" % p.global_position.z)
+	var g := partida.lutadores[1]
+	duelo(3.0)
+	p.entrada.mover = Vector2(0, 1)
+	await frames(90)
+	ok("lutadores não se atravessam", p.global_position.x < g.global_position.x, "p=%.2f g=%.2f" % [p.global_position.x, g.global_position.x])
+	ok("chão: ninguém cai", p.global_position.y > -0.5 and g.global_position.y > -0.5)
+
+	print("== Pantera ==")
+	await nova("pantera", "golem")
+	var lg := duelo(2.6)
+	p = lg[0]; g = lg[1]
+	var v0 := g.vida
+	apertar(p, 0)
+	await frames(40)
+	ok("espada acerta de perto", g.vida < v0, "%.0f → %.0f" % [v0, g.vida])
+	ok("espada não gasta mais que o dano", is_equal_approx(v0 - g.vida, p.kit.basico.dano))
+	await frames(30)
+	# investida errada: alvo fora do caminho
+	por(p, Vector3(-10, 0.05, 3.0), -PI * 0.5)
+	por(g, Vector3(5, 0.05, -4.5), PI * 0.5)
+	v0 = g.vida
+	var x0 := p.global_position.x
+	apertar(p, 1)
+	var viu_recup := false
+	var t_recup := 0
+	for i in 150:
+		await frames(1)
+		if p.fase == "recuperando":
+			viu_recup = true
+			t_recup += 1
+	ok("investida percorre distância longa", p.global_position.x - x0 > 7.0, "%.1f m" % (p.global_position.x - x0))
+	ok("investida errada deixa a Pantera exposta", viu_recup and t_recup >= int(p.kit.h1.recuperacao * 60) - 3, "%d frames recuperando" % t_recup)
+	ok("investida errada não causa dano", g.vida == v0)
+	# investida certeira
+	lg = duelo(7.0)
+	p = lg[0]; g = lg[1]
+	p.cd[1] = 0
+	v0 = g.vida
+	var gx := g.global_position.x
+	apertar(p, 1)
+	await frames(60)
+	ok("investida acerta e empurra", g.vida < v0 and g.global_position.x > gx, "dano %.0f, empurrão %.2f" % [v0 - g.vida, g.global_position.x - gx])
+	await frames(60)
+	# cabo preciso
+	lg = duelo(p.kit.raio + g.kit.raio + 0.6)
+	p = lg[0]; g = lg[1]
+	v0 = g.vida
+	apertar(p, 2)
+	await frames(12)
+	ok("golpe com o cabo preciso atordoa", g.atordoado_t > 0.5 and g.vida < v0, "atordoado %.2fs" % g.atordoado_t)
+	await frames(80)
+	# cabo impreciso: alvo fora do centro (ângulo > precisão, < abertura)
+	lg = duelo(p.kit.raio + g.kit.raio + 0.6)
+	p = lg[0]; g = lg[1]
+	p.cd[2] = 0
+	por(p, p.global_position, -PI * 0.5 + deg_to_rad(32))
+	g.atordoado_t = 0
+	v0 = g.vida
+	apertar(p, 2)
+	await frames(12)
+	ok("cabo fora do ponto válido não atordoa", g.atordoado_t <= 0.3 and g.vida < v0, "dano %.0f, atord %.2f" % [v0 - g.vida, g.atordoado_t])
+	await frames(30)
+	# esquiva lateral
+	lg = duelo(6.0)
+	p = lg[0]
+	var pos0 := p.global_position
+	var yaw0 := p.yaw
+	p.entrada.mover = Vector2(1, 0)
+	apertar(p, 3)
+	var yaw_durante := yaw0
+	for i in 20:
+		await frames(1)
+		if p.acao == "esquiva":
+			yaw_durante = p.yaw
+	p.entrada.mover = Vector2.ZERO
+	await frames(10)
+	var desl := p.global_position - pos0
+	ok("esquiva média é lateral", absf(desl.dot(Vector3(0, 0, 1))) > 2.8 and absf(desl.x) < 0.8, "desloc %s" % str(desl.snapped(Vector3.ONE * 0.1)))
+	ok("esquiva mantém a postura voltada ao combate", absf(angle_difference(yaw_durante, yaw0)) < 0.05)
+	# ultimate com preparação visível
+	lg = duelo(2.8)
+	p = lg[0]; g = lg[1]
+	v0 = g.vida
+	apertar(p, 4)
+	await frames(30)
+	var carga_meio := p.carga()
+	var vida_meio := g.vida
+	await frames(40)
+	ok("ultimate tem preparação (sem dano antes)", carga_meio > 0.3 and carga_meio < 1.0 and vida_meio == v0, "carga %.2f" % carga_meio)
+	ok("ultimate causa dano alto", v0 - g.vida >= p.kit.h4.dano - 0.01, "dano %.0f" % (v0 - g.vida))
+
+	print("== Golem ==")
+	await nova("golem", "pantera")
+	lg = duelo(0.85 + 0.45 + 1.0)
+	g = lg[0]; p = lg[1]
+	v0 = p.vida
+	apertar(g, 1)
+	var max_y := 0.0
+	var agarrou := false
+	for i in 60:
+		await frames(1)
+		max_y = maxf(max_y, p.global_position.y)
+		agarrou = agarrou or p.agarrado_por == g
+	ok("Terra agarra e ergue o alvo", agarrou and max_y > 1.5, "altura máx %.2f" % max_y)
+	ok("Terra bate no chão: dano + atordoamento", p.vida < v0 and p.atordoado_t > 0.0, "dano %.0f" % (v0 - p.vida))
+	await frames(60)
+	ok("alvo solto depois da batida", p.agarrado_por == null and p.global_position.y < 0.5)
+	# Terra errando
+	lg = duelo(6.0)
+	g = lg[0]
+	g.cd[1] = 0
+	apertar(g, 1)
+	var recolhe := 0
+	for i in 90:
+		await frames(1)
+		if g.fase == "recolher":
+			recolhe += 1
+	ok("Terra errada: precisa recolher o braço", recolhe >= int(g.kit.h1.recuperacao * 60) - 3, "%d frames" % recolhe)
+	# Ar
+	lg = duelo(0.85 + 0.45 + 1.5)
+	g = lg[0]; p = lg[1]
+	v0 = p.vida
+	apertar(g, 2)
+	await frames(90)
+	var dano_ar := v0 - p.vida
+	ok("Ar causa dano em área ao redor", dano_ar >= g.kit.h2.dano * 2, "dano %.0f" % dano_ar)
+	lg = duelo(8.0)
+	g = lg[0]; p = lg[1]
+	g.cd[2] = 0
+	v0 = p.vida
+	apertar(g, 2)
+	await frames(90)
+	ok("Ar não acerta quem está longe", p.vida == v0)
+	# Água
+	lg = duelo(8.0)
+	g = lg[0]; p = lg[1]
+	v0 = p.vida
+	var gpos := g.global_position
+	g.entrada.mover = Vector2(0, 1)   # tenta andar: deve ficar no lugar
+	apertar(g, 3)
+	await frames(30)
+	ok("Golem fica no lugar ao lançar a Água", g.global_position.distance_to(gpos) < 0.3)
+	g.entrada.mover = Vector2.ZERO
+	await frames(60)
+	ok("onda acerta e desacelera", p.vida < v0 and p.lento_t > 0.0, "lento %.1fs" % p.lento_t)
+	var pp := p.global_position
+	p.entrada.yaw_camera = 0.0
+	p.entrada.mover = Vector2(0, 1)
+	await frames(30)
+	var vel_lenta := (p.global_position - pp).length() / 0.5
+	p.lento_t = 0.0
+	pp = p.global_position
+	await frames(30)
+	var vel_normal := (p.global_position - pp).length() / 0.5
+	p.entrada.mover = Vector2.ZERO
+	ok("lentidão reduz a fuga", vel_lenta < vel_normal * 0.75, "%.1f vs %.1f m/s" % [vel_lenta, vel_normal])
+	# Água bloqueada pela cobertura
+	var c := Arena.COBERTURAS[0] as Vector3
+	por(g, Vector3(c.x, 0.05, c.z - 5.0), PI)   # olhando +Z, cobertura no meio
+	por(p, Vector3(c.x, 0.05, c.z + 3.0), 0)
+	g.cd[3] = 0
+	g.entrada.yaw_camera = PI
+	v0 = p.vida
+	apertar(g, 3)
+	await frames(120)
+	ok("cobertura bloqueia a onda", p.vida == v0)
+	# Fogo / Berserk
+	lg = duelo(9.0)
+	g = lg[0]; p = lg[1]
+	por(p, Vector3(4.0, 0.05, 0), PI * 0.5)
+	v0 = p.vida
+	var x_ini := g.global_position.x
+	apertar(g, 4)
+	await frames(60)
+	ok("Berserk avança sozinho", g.global_position.x - x_ini > 5.0, "%.1f m em 1 s" % (g.global_position.x - x_ini))
+	ok("Berserk causa dano no caminho", p.vida < v0, "dano %.0f" % (v0 - p.vida))
+	var yaw_antes := g.yaw
+	g.entrada.yaw_camera = -PI * 0.5
+	g.entrada.mover = Vector2(-1, 0)   # pede para virar à esquerda
+	await frames(30)
+	ok("jogador controla só a direção do Berserk", absf(angle_difference(g.yaw, yaw_antes)) > 0.5 and g.acao == "fogo", "virou %.0f°" % rad_to_deg(absf(angle_difference(g.yaw, yaw_antes))))
+	g.entrada.mover = Vector2.ZERO
+	await frames(200)
+	ok("Berserk termina sozinho", g.acao == "")
+	# centro comporta investida e berserk
+	ok("centro comporta a investida (9 m) e o Berserk", _faixa_livre(), "faixa central de %.1f m sem obstáculo" % (2 * (Arena.COBERTURAS[1].x - Arena.TAM_COBERTURA.x * 0.5)))
+	# Fortificação
+	await nova("golem", "pantera")
+	lg = duelo(0.85 + 0.45 + 1.0)
+	g = lg[0]; p = lg[1]
+	apertar(g, Lutador.BIT_FORTIFICAR + 0)   # fortificar Terra
+	await frames(3)
+	ok("fortificar ativa o elemento sem usar a habilidade", g.elemento == 1 and g.cd[1] == 0.0 and g.acao == "")
+	v0 = p.vida
+	apertar(g, 1)
+	await frames(60)
+	ok("Terra fortificada dá mais dano", is_equal_approx(v0 - p.vida, g.kit.h1.dano * g.kit.mult_fortificado), "dano %.1f" % (v0 - p.vida))
+	await frames(80)
+	lg = duelo(0.85 + 0.45 + 1.5)
+	g = lg[0]; p = lg[1]
+	p.atordoado_t = 0
+	v0 = p.vida
+	apertar(g, 2)   # Ar com Terra ativa
+	await frames(90)
+	ok("outras habilidades ficam com dano menor", absf((v0 - p.vida) - g.kit.h2.dano * g.kit.mult_enfraquecido * round((v0 - p.vida) / (g.kit.h2.dano * g.kit.mult_enfraquecido))) < 0.01 and v0 - p.vida > 0, "dano %.2f" % (v0 - p.vida))
+	ok("sinal ao adversário: elemento visível no estado", g.estado()[8] == 1)
+
+	print("== Arqueiro ==")
+	await nova("arqueiro", "pantera")
+	lg = duelo(10.0)
+	var a := lg[0] as Lutador
+	p = lg[1]
+	v0 = p.vida
+	apertar(a, 0)
+	await frames(int(a.kit.basico.preparo * 60) - 4)
+	var antes_soltar := p.vida
+	await frames(40)
+	ok("tiro básico tem preparo antes de soltar", antes_soltar == v0)
+	ok("flecha precisa acerta a 10 m", is_equal_approx(v0 - p.vida, a.kit.basico.dano), "dano %.0f" % (v0 - p.vida))
+	ok("preparo do tiro > preparo do Disparo Triplo", a.kit.basico.preparo > a.kit.h1.preparo)
+	# cobertura bloqueia flechas
+	c = Arena.COBERTURAS[1]
+	por(a, Vector3(c.x, 0.05, c.z - 6.0), PI)
+	por(p, Vector3(c.x, 0.05, c.z + 2.5), 0)
+	a.cd[0] = 0
+	a.entrada.yaw_camera = PI
+	v0 = p.vida
+	apertar(a, 0)
+	await frames(80)
+	ok("cobertura bloqueia flechas", p.vida == v0)
+	# triplo
+	lg = duelo(6.0)
+	a = lg[0]; p = lg[1]
+	a.estatisticas["acertos"] = {}
+	v0 = p.vida
+	apertar(a, 1)
+	await frames(60)
+	var n_hits := int(a.estatisticas["acertos"].get("flecha", 0))
+	ok("Disparo Triplo: cada flecha acerta separadamente", n_hits >= 2 and absf((v0 - p.vida) - n_hits * a.kit.h1.dano) < 0.01, "%d acertos" % n_hits)
+	# adaga
+	lg = duelo(a.kit.raio + p.kit.raio + 0.8)
+	a = lg[0]; p = lg[1]
+	v0 = p.vida
+	apertar(a, 2)
+	await frames(20)
+	ok("adaga: corte rápido corpo a corpo", is_equal_approx(v0 - p.vida, a.kit.h2.dano))
+	# esquiva longa
+	lg = duelo(10.0)
+	a = lg[0]
+	pos0 = a.global_position
+	a.entrada.yaw_camera = -PI * 0.5
+	a.entrada.mover = Vector2(0, -1)   # para trás
+	apertar(a, 3)
+	var bonus_no_ar := false
+	for i in 20:
+		await frames(1)
+		if a.no_ar and a.bonus_t > 0.0:
+			bonus_no_ar = true
+	await frames(30)
+	a.entrada.mover = Vector2.ZERO
+	ok("esquiva longa vai na direção escolhida", (pos0 - a.global_position).x > 5.0, "%.1f m" % (pos0 - a.global_position).x)
+	ok("bônus de velocidade começa ao pousar", not bonus_no_ar and a.bonus_t > 0.0, "bônus %.1fs" % a.bonus_t)
+	# chuva
+	lg = duelo(10.0)
+	a = lg[0]; p = lg[1]
+	v0 = p.vida
+	a.entrada.mira = p.global_position
+	apertar(a, 4)
+	await frames(int((a.kit.h4.preparo + a.kit.h4.extra) * 60) - 5)
+	var tem_area := false
+	for q in partida._proj:
+		if q["tipo"] == "chuva":
+			tem_area = true
+	ok("Chuva: círculo de aviso aparece antes do dano", tem_area and p.vida == v0)
+	ok("Arqueiro finca os pés na Chuva", a.velocity.length() < 0.5)
+	await frames(100)
+	ok("Chuva causa dano na área", v0 - p.vida >= a.kit.h4.dano * 3, "dano %.0f" % (v0 - p.vida))
+	lg = duelo(10.0)
+	a = lg[0]; p = lg[1]
+	a.cd[4] = 0
+	v0 = p.vida
+	a.entrada.mira = p.global_position + Vector3(0, 0, 6.0)
+	apertar(a, 4)
+	await frames(180)
+	ok("Chuva não acerta fora do círculo", p.vida == v0)
+
+	print("== Fim de partida e revanche ==")
+	await nova("pantera", "arqueiro")
+	lg = duelo(2.4)
+	p = lg[0]; a = lg[1]
+	var fim := [-1]
+	partida.terminou.connect(func(v): fim[0] = v)
+	a.vida = 5
+	apertar(p, 0)
+	await frames(30)
+	ok("vida zerada encerra a partida", partida.acabou and a.morto and partida.vencedor == 0)
+	await frames(100)
+	ok("vencedor identificado (sinal terminou)", fim[0] == 0)
+	partida.reiniciar()
+	await frames(5)
+	ok("revanche reinicia vida, posições e recargas", not partida.acabou and a.vida == a.kit.vida and p.vida == p.kit.vida and p.cd[0] == 0.0 and not a.morto)
+
+	print("== Partidas completas bot x bot ==")
+	var completas := 0
+	var lista := []
+	for k0 in Jogo.ORDEM:
+		for k1 in Jogo.ORDEM:
+			await nova(k0, k1)
+			for i in 2:
+				var bot := Bot.new()
+				bot.configurar(partida.lutadores[i], 0.8)
+				partida.bots[i] = bot
+			var t := 0
+			while not partida.acabou and t < 60 * 150:
+				await frames(1)
+				t += 1
+			if partida.acabou:
+				completas += 1
+			lista.append("%s x %s: %s em %.0fs" % [k0, k1, ("venceu " + partida.lutadores[partida.vencedor].kit.id) if partida.acabou else "sem fim", t / 60.0])
+	for s in lista:
+		print("     " + s)
+	ok("partidas bot x bot terminam com vencedor", completas >= 8, "%d/9" % completas)
+
+	var total := resultados.size()
+	var passou := resultados.filter(func(r): return r[1]).size()
+	print("RESULTADO: %d/%d" % [passou, total])
+	var f := FileAccess.open("user://teste_combate.txt", FileAccess.WRITE)
+	for r in resultados:
+		f.store_line(("OK    " if r[1] else "FALHA ") + r[0] + "  " + r[2])
+	f.store_line("RESULTADO: %d/%d" % [passou, total])
+	for s in lista:
+		f.store_line(s)
+	f.close()
+	get_tree().quit(0 if passou == total else 1)
+
+
+func _faixa_livre() -> bool:
+	# do spawn oeste ao leste pela linha z=0 não há colisão
+	var espaco := partida.get_world_3d().direct_space_state
+	for z in [-1.5, 0.0, 1.5]:
+		var q := PhysicsRayQueryParameters3D.create(Vector3(-12, 0.8, z), Vector3(12, 0.8, z), 1)
+		if not espaco.intersect_ray(q).is_empty():
+			return false
+	return true
