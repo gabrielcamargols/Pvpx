@@ -42,6 +42,174 @@ func por(l: Lutador, pos: Vector3, yaw: float) -> void:
 	l.entrada.yaw_mira = yaw
 
 
+## Partida local com a HUD de toque de verdade (preencher → yaw_mira pela mira do centro).
+func partida_com_hud(k0: String, k1: String) -> ControlesToque:
+	if partida:
+		partida.queue_free()
+		await frames(1)
+	partida = Partida.new()
+	get_tree().root.add_child(partida)
+	partida.iniciar({"modo": "local", "kits": [k0, k1], "local_idx": 0, "bots": [false, false]})
+	await frames(3)
+	var camada := CanvasLayer.new()
+	partida.add_child(camada)
+	var hud := ControlesToque.new()
+	hud.partida = partida
+	camada.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	partida.controles = hud
+	return hud
+
+
+## Espera até haver `n` projéteis do tipo (captura logo após o disparo, antes de baterem em algo).
+func esperar_proj(tipo: String, n: int) -> Array:
+	var vistos := {}
+	for k in 90:
+		for p in partida._proj:
+			if p["tipo"] == tipo and not vistos.has(p["id"]):
+				vistos[p["id"]] = {"vel": p.get("vel", Vector3.ZERO), "pos": p["pos"], "dir": p.get("dir", Vector3.ZERO), "tipo": tipo}
+		if vistos.size() >= n:
+			break
+		await frames(1)
+	return vistos.values()
+
+
+func _yaw_de(v: Vector3) -> float:
+	return atan2(-v.x, -v.z)
+
+
+func _graus(a: float, b: float) -> float:
+	return absf(rad_to_deg(angle_difference(a, b)))
+
+
+## Anda de lado (joystick para a direita) com a câmera num ângulo, aperta a ação e devolve
+## {mira, mov, l, hud}: o yaw da mira no disparo e o yaw do movimento.
+func andar_de_lado_e_usar(hud: ControlesToque, l: Lutador, pos: Vector3, yaw_cam: float, acao: int, quadros_antes := 20) -> Dictionary:
+	l.terminar_acao()
+	por(l, pos, yaw_cam + 1.4)
+	por(l.oponente, Vector3(-9.0, 0.05, -9.0), 0.0)   # longe e fora da linha da mira
+	partida.cam_yaw = yaw_cam
+	partida.cam_pitch = -10.0
+	partida.cam.reiniciar()
+	for i in 5:
+		l.cd[i] = 0.0
+	hud._joy_vetor = Vector2(1, 0)   # polegar para a direita: anda de lado
+	await frames(quadros_antes)
+	var mov := _yaw_de(Vector3(l.velocity.x, 0, l.velocity.z))
+	var mira: float = partida.yaw_da_mira()
+	hud._pendente |= 1 << acao
+	await frames(2)
+	return {"mira": mira, "mov": mov}
+
+
+func teste_mira() -> void:
+	var r: Dictionary
+	# --- Arqueiro
+	var hud := await partida_com_hud("arqueiro", "golem")
+	var ar := partida.lutadores[0]
+	await frames(10)
+	var tela := partida.get_viewport().get_visible_rect().size
+	var c_px := partida.camera.unproject_position(partida.ponto_da_mira())
+	ok("mira: o ponto mirado fica exatamente no centro da tela", c_px.distance_to(tela * 0.5) < 2.0, "%.1f px do centro" % c_px.distance_to(tela * 0.5))
+	r = await andar_de_lado_e_usar(hud, ar, Vector3(2.0, 0.05, 6.0), 0.7, 0)
+	var fl: Array = await esperar_proj("flecha", 1)
+	var yf := _yaw_de(fl[0]["vel"]) if fl.size() > 0 else 99.0
+	ok("Arqueiro: tiro andando de lado segue a mira, não o movimento", fl.size() == 1 and _graus(yf, r["mira"]) < 2.0 and _graus(r["mov"], r["mira"]) > 45.0, "flecha %.1f° da mira; movimento a %.0f° dela" % [_graus(yf, r["mira"]), _graus(r["mov"], r["mira"])])
+	# a flecha passa pelo ponto mirado (as linhas convergem no centro da tela)
+	if fl.size() > 0:
+		var alvo_m: Vector3 = partida.ponto_da_mira()
+		var o: Vector3 = fl[0]["pos"]
+		var dv: Vector3 = (fl[0]["vel"] as Vector3).normalized()
+		var rel := Vector3(alvo_m.x - o.x, 0, alvo_m.z - o.z)
+		var lat := (rel - Vector3(dv.x, 0, dv.z).normalized() * rel.dot(Vector3(dv.x, 0, dv.z).normalized())).length()
+		ok("Arqueiro: a flecha passa pelo ponto sob a mira", lat < 0.35, "%.2f m de lado" % lat)
+	await frames(60)
+	r = await andar_de_lado_e_usar(hud, ar, Vector3(-3.0, 0.05, 1.0), -0.4, 1)
+	var tri: Array = await esperar_proj("flecha", 3)
+	var desv := 0.0
+	for p in tri:
+		desv = maxf(desv, _graus(_yaw_de(p["vel"]), r["mira"]))
+	ok("Arqueiro: Disparo Triplo andando de lado sai na direção da mira", tri.size() >= 3 and desv <= ar.kit.h1.extra + 1.0, "%d flechas, desvio máx %.1f° (dispersão %.0f°)" % [tri.size(), desv, ar.kit.h1.extra])
+	r = await andar_de_lado_e_usar(hud, ar, Vector3(2.0, 0.05, 6.0), 2.2, 2)
+	await frames(4)
+	ok("Arqueiro: golpe de adaga vira para a mira", ar.acao == "adaga" and _graus(ar.yaw, r["mira"]) < 3.0 and _graus(r["mov"], r["mira"]) > 45.0, "%.1f° da mira" % _graus(ar.yaw, r["mira"]))
+	await frames(40)
+	# Chuva: o círculo no chão é a área exata, e a chuva cai nele
+	por(ar, Vector3(0, 0.05, 4.0), 0.0)
+	partida.cam_yaw = 0.3
+	partida.cam_pitch = -24.0
+	ar.cd[4] = 0.0
+	hud._joy_vetor = Vector2.ZERO
+	await frames(10)
+	hud.mirando_chuva = true
+	await frames(6)
+	var prev: Vector3 = partida._mira_preview.global_position
+	var raio_prev: float = partida._mira_preview.scale.x
+	hud.mirando_chuva = false
+	hud._pendente |= 1 << 4
+	await frames(2)
+	await frames(ar.kit.h4.preparo * 60.0 + 4)
+	var ch: Array = partida._proj.filter(func(p): return p["tipo"] == "chuva")
+	var cc: Vector3 = ch[0]["pos"] if ch.size() > 0 else Vector3(99, 0, 99)
+	ok("Arqueiro: Chuva cai exatamente no círculo mostrado antes de confirmar", ch.size() == 1 and Vector2(cc.x, cc.z).distance_to(Vector2(prev.x, prev.z)) < 0.05 and absf(raio_prev - float(ch[0]["raio"])) < 0.01, "centro a %.2f m, raio %.1f/%.1f" % [Vector2(cc.x, cc.z).distance_to(Vector2(prev.x, prev.z)), raio_prev, float(ch[0]["raio"]) if ch.size() > 0 else -1.0])
+	# perto de um muro (câmera aproximada): mira continua no centro
+	por(ar, Vector3(-3.0, 0.05, -Arena.APOTEMA + 1.6), 0.0)
+	partida.cam_yaw = PI   # câmera do lado do muro: ela se aproxima
+	partida.cam_pitch = -8.0
+	partida.cam.reiniciar()
+	await frames(40)
+	c_px = partida.camera.unproject_position(partida.ponto_da_mira())
+	ok("mira: alinhada ao centro com a câmera aproximada perto do muro", partida.cam.dist < 4.0 and c_px.distance_to(tela * 0.5) < 2.0 and _graus(partida.yaw_da_mira(), partida.cam_yaw) < 12.0, "câmera a %.1f m, %.1f px do centro" % [partida.cam.dist, c_px.distance_to(tela * 0.5)])
+	# --- Pantera
+	hud = await partida_com_hud("pantera", "golem")
+	var pt := partida.lutadores[0]
+	await frames(10)
+	r = await andar_de_lado_e_usar(hud, pt, Vector3(0, 0.05, 6.0), 0.9, 1)
+	var yaw_ativ: float = r["mira"]
+	partida.cam_yaw = 2.5   # girar a câmera durante a investida não muda o rumo
+	await frames(int(pt.kit.h1.preparo * 60.0) + 6)
+	var vinv := _yaw_de(Vector3(pt.velocity.x, 0, pt.velocity.z))
+	ok("Pantera: investida na direção horizontal da mira na ativação", pt.acao == "investida" and _graus(vinv, yaw_ativ) < 2.0 and _graus(r["mov"], yaw_ativ) > 45.0, "%.1f° da mira; movimento a %.0f°" % [_graus(vinv, yaw_ativ), _graus(r["mov"], yaw_ativ)])
+	await frames(60)
+	for i in [0, 2]:
+		r = await andar_de_lado_e_usar(hud, pt, Vector3(0, 0.05, 6.0), -0.6 + i, i)
+		ok("Pantera: %s andando de lado vira para a mira" % ["espada", "", "golpe com o cabo"][i], _graus(pt.yaw, r["mira"]) < 3.0 and _graus(r["mov"], r["mira"]) > 45.0, "%.1f° da mira" % _graus(pt.yaw, r["mira"]))
+		await frames(50)
+	r = await andar_de_lado_e_usar(hud, pt, Vector3(0, 0.05, 6.0), 1.2, 4)
+	var mira_fim := partida.yaw_da_mira()
+	await frames(int(pt.kit.h4.preparo * 60.0) + 2)
+	ok("Pantera: golpe carregado sai na direção da mira", pt.acao == "ultimate" and _graus(pt.yaw, mira_fim) < 4.0, "%.1f° da mira" % _graus(pt.yaw, mira_fim))
+	await frames(60)
+	r = await andar_de_lado_e_usar(hud, pt, Vector3(0, 0.05, 6.0), 0.4, 3)
+	var dir_esq: Vector3 = pt.dados.get("dir", Vector3.ZERO)
+	ok("Pantera: esquiva lateral segue o comando de movimento", pt.acao == "esquiva" and _graus(_yaw_de(dir_esq), r["mov"]) < 20.0, "%.0f° do movimento" % _graus(_yaw_de(dir_esq), r["mov"]))
+	await frames(40)
+	# --- Golem
+	hud = await partida_com_hud("golem", "pantera")
+	var gl := partida.lutadores[0]
+	await frames(10)
+	r = await andar_de_lado_e_usar(hud, gl, Vector3(0, 0.05, 6.0), 0.8, 3)
+	var on: Array = await esperar_proj("onda", 1)
+	var yo := _yaw_de(on[0]["dir"]) if on.size() > 0 else 99.0
+	ok("Golem: onda de água sai na direção da mira", on.size() == 1 and _graus(yo, r["mira"]) < 2.0 and _graus(r["mov"], r["mira"]) > 45.0, "%.1f° da mira" % _graus(yo, r["mira"]))
+	await frames(70)
+	r = await andar_de_lado_e_usar(hud, gl, Vector3(0, 0.05, 6.0), -0.9, 1)
+	ok("Golem: agarrão vira para a mira", gl.acao == "terra" and _graus(gl.yaw, r["mira"]) < 3.0, "%.1f° da mira" % _graus(gl.yaw, r["mira"]))
+	await frames(90)
+	r = await andar_de_lado_e_usar(hud, gl, Vector3(0, 0.05, 6.0), 2.0, 4)
+	var yb := _yaw_de(Vector3(gl.velocity.x, 0, gl.velocity.z))
+	ok("Golem: Berserk começa na direção da mira", gl.acao == "fogo" and _graus(gl.yaw, r["mira"]) < 6.0, "%.1f° da mira" % _graus(gl.yaw, r["mira"]))
+	hud._joy_vetor = Vector2(0, -1)   # polegar para a frente: o jogador conduz o avanço
+	partida.cam_yaw = 2.0 + 1.2
+	await frames(60)
+	ok("Golem: no Berserk o jogador continua conduzindo a direção", _graus(gl.yaw, 2.0 + 1.2) < _graus(r["mira"], 2.0 + 1.2) - 20.0, "virou %.0f° em 1 s" % _graus(gl.yaw, r["mira"]))
+	hud._joy_vetor = Vector2.ZERO
+	partida.controles = null
+	partida.queue_free()
+	partida = null
+	await frames(2)
+
+
 func n_acoes(l: Lutador) -> int:
 	var n := 0
 	for v in (l.estatisticas["acoes"] as Dictionary).values():
@@ -157,6 +325,10 @@ func duelo(dist: float) -> Array:
 
 
 func _rodar() -> void:
+	if OS.has_environment("SO_MIRA"):   # atalho para depurar só a mira
+		await teste_mira()
+		get_tree().quit()
+		return
 	print("== Seleção e início ==")
 	ok("três kits carregados", Jogo.kits.size() == 3 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null)
 	var combos := 0
@@ -595,6 +767,9 @@ func _rodar() -> void:
 	partida.reiniciar()
 	await frames(5)
 	ok("revanche reinicia vida, posições e recargas", not partida.acabou and a.vida == a.kit.vida and p.vida == p.kit.vida and p.cd[0] == 0.0 and not a.morto)
+
+	print("== Mira fixa no centro da tela ==")
+	await teste_mira()
 
 	print("== HUD de toque e tela de resultado ==")
 	await nova("arqueiro", "golem")
