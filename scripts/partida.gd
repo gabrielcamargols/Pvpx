@@ -93,6 +93,8 @@ func reiniciar() -> void:
 	cam_pitch = -14.0
 	if cam:
 		cam.reiniciar()
+	if controles:
+		controles.resetar()     # revanche: HUD volta ao estado inicial
 	for b in bots.values():
 		b.resetar()
 
@@ -118,8 +120,9 @@ func _criar_camera() -> void:
 
 
 func girar_camera(delta: Vector2) -> void:
-	cam_yaw -= deg_to_rad(delta.x * 0.22)
-	cam_pitch = clampf(cam_pitch - delta.y * 0.18, -60.0, 25.0)
+	var k: float = Jogo.sensibilidade
+	cam_yaw -= deg_to_rad(delta.x * 0.22 * k)
+	cam_pitch = clampf(cam_pitch - delta.y * 0.18 * k, -60.0, 25.0)
 
 
 func _atualizar_camera(dt: float) -> void:

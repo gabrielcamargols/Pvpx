@@ -28,6 +28,7 @@ var spawn_yaw := [-PI * 0.5, PI * 0.5]
 var _rng := RandomNumberGenerator.new()
 var _estatico: StaticBody3D
 var _barreira: StaticBody3D   # camada 3: segura os lutadores, mas não a câmera nem as flechas
+var _so_camera: StaticBody3D  # camada 4: peças decorativas que só a câmera evita (estandartes)
 
 
 func _ready() -> void:
@@ -42,6 +43,11 @@ func _ready() -> void:
 	_barreira.collision_layer = 4
 	_barreira.collision_mask = 0
 	add_child(_barreira)
+	_so_camera = StaticBody3D.new()
+	_so_camera.name = "SoCamera"
+	_so_camera.collision_layer = 8
+	_so_camera.collision_mask = 0
+	add_child(_so_camera)
 	_ambiente()
 	_piso()
 	_muros()
@@ -176,6 +182,8 @@ func _entradas() -> void:
 		Estilo.peca(self, Estilo.caixa(0.06, 1.3, 1.4), cor_bandeira, Vector3(x - s * 0.2, 2.75, 0))
 		Estilo.peca(self, Estilo.prisma(1.4, 0.6, 0.06), cor_bandeira, Vector3(x - s * 0.2, 1.8, 0), Vector3(180, 90, 0))
 		Estilo.peca(self, Estilo.caixa(0.08, 0.12, 1.42), C_OURO, Vector3(x - s * 0.2, 3.3, 0))
+		# a câmera não atravessa o estandarte nem o vão da entrada (lutadores e flechas passam)
+		_col_caixa(Vector3(x, 2.6, 0), Vector3(1.0, 2.4, 4.2), 0.0, _so_camera)
 		# caminho de terra saindo da entrada
 		Estilo.peca(self, Estilo.caixa(14, 0.05, 4.2), C_TERRA, Vector3(s * (APOTEMA + 7.0), -0.02, 0))
 

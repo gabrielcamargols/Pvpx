@@ -42,6 +42,29 @@ func por(l: Lutador, pos: Vector3, yaw: float) -> void:
 	l.entrada.yaw_mira = yaw
 
 
+func n_acoes(l: Lutador) -> int:
+	var n := 0
+	for v in (l.estatisticas["acoes"] as Dictionary).values():
+		n += int(v)
+	return n
+
+
+func toque(i: int, pos: Vector2, apertado: bool) -> void:
+	var t := InputEventScreenTouch.new()
+	t.index = i
+	t.position = pos
+	t.pressed = apertado
+	get_viewport().push_input(t, true)
+
+
+func arrastar(i: int, pos: Vector2, rel: Vector2) -> void:
+	var d := InputEventScreenDrag.new()
+	d.index = i
+	d.position = pos
+	d.relative = rel
+	get_viewport().push_input(d, true)
+
+
 func olhar(de: Vector3, para: Vector3) -> float:
 	var d := para - de
 	return atan2(-d.x, -d.z)
@@ -550,7 +573,9 @@ func _rodar() -> void:
 	ar2.receber_dano(999, gb)
 	await frames(100)
 	var cam_fim := partida.camera.global_position
-	ok("derrota: câmera sobe e enquadra a arena", partida.cam.fim and cam_fim.y > 3.0 and partida.camera.is_position_in_frustum(ar2.global_position) and partida.camera.is_position_in_frustum(gb.global_position), "altura %.1f" % cam_fim.y)
+	var tela_v := partida.camera.unproject_position(gb.global_position + Vector3.UP * 1.0)
+	var larg := partida.get_viewport().get_visible_rect().size.x
+	ok("derrota: câmera enquadra o vencedor à direita do painel", partida.cam.fim and partida.camera.is_position_in_frustum(gb.global_position + Vector3.UP) and tela_v.x > larg * 0.55 and tela_v.x < larg * 0.95, "vencedor em x=%.0f%% da tela" % (tela_v.x / larg * 100.0))
 	partida.queue_free()
 	partida = null
 	await frames(2)
@@ -570,6 +595,83 @@ func _rodar() -> void:
 	partida.reiniciar()
 	await frames(5)
 	ok("revanche reinicia vida, posições e recargas", not partida.acabou and a.vida == a.kit.vida and p.vida == p.kit.vida and p.cd[0] == 0.0 and not a.morto)
+
+	print("== HUD de toque e tela de resultado ==")
+	await nova("arqueiro", "golem")
+	partida.modo = "local"
+	var camada := CanvasLayer.new()
+	partida.add_child(camada)
+	var hud := ControlesToque.new()
+	hud.partida = partida
+	camada.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	partida.controles = hud
+	lg = duelo(9.0)
+	var eu_h: Lutador = lg[0]
+	await frames(30)
+	var hb0: Array = hud.botao_layout(0)
+	var hb4: Array = hud.botao_layout(4)
+	var tam_h := hud.size
+	ok("HUD: ações ficam dentro da tela, à direita", hb0.size() == 2 and hb4.size() == 2 and (hb0[0] as Vector2).x + hb0[1] < tam_h.x and (hb4[0] as Vector2).x + hb4[1] < tam_h.x and (hb0[0] as Vector2).x > tam_h.x * 0.6, "tela %s" % tam_h)
+	# joystick + câmera ao mesmo tempo
+	var yaw_h := partida.cam_yaw
+	var pos_h := eu_h.global_position
+	toque(0, Vector2(tam_h.x * 0.14, tam_h.y * 0.78), true)
+	toque(1, Vector2(tam_h.x * 0.55, tam_h.y * 0.45), true)
+	for k in 30:
+		arrastar(0, Vector2(tam_h.x * 0.14, tam_h.y * 0.78 - 80.0), Vector2(0, -3))
+		# `relative` propositalmente errado (como chega no navegador com dois dedos): a HUD mede por dedo
+		arrastar(1, Vector2(tam_h.x * 0.55 + k * 6.0, tam_h.y * 0.45), Vector2(400, 0))
+		await frames(1)
+	ok("toque simultâneo: anda e gira a câmera juntos", eu_h.global_position.distance_to(pos_h) > 0.8 and absf(angle_difference(partida.cam_yaw, yaw_h)) > 0.4 and absf(angle_difference(partida.cam_yaw, yaw_h)) < 1.0, "andou %.1f m, câmera %.2f rad" % [eu_h.global_position.distance_to(pos_h), angle_difference(partida.cam_yaw, yaw_h)])
+	toque(0, Vector2.ZERO, false)
+	toque(1, Vector2.ZERO, false)
+	await frames(5)
+	# gesto de câmera que passa por cima do botão de ataque continua sendo câmera
+	var acoes0 := n_acoes(eu_h)
+	var cb0: Vector2 = hb0[0]
+	toque(2, cb0 + Vector2(-260, -40), true)
+	for k in 14:
+		arrastar(2, cb0 + Vector2(-260 + k * 20, -40 + k * 3), Vector2(20, 3))
+		await frames(1)
+	toque(2, cb0, false)
+	await frames(20)
+	ok("gesto de câmera sobre os botões não ataca", n_acoes(eu_h) == acoes0 and eu_h.cd[0] == 0.0)
+	# habilidade junto à borda direita
+	toque(3, cb0 + Vector2(hb0[1] * 0.6, 0), true)
+	await frames(2)
+	toque(3, Vector2.ZERO, false)
+	await frames(20)
+	ok("toque no ataque básico perto da borda direita dispara", n_acoes(eu_h) > acoes0)
+	# fim de partida: HUD some, controles desligados
+	partida.lutadores[1].receber_dano(9999, eu_h)
+	await frames(10)
+	ok("fim de partida esconde a HUD", partida.acabou and not hud.visible)
+	var acoes1 := n_acoes(eu_h)
+	var cd_ant: float = eu_h.cd[1]
+	toque(4, cb0, true)
+	await frames(2)
+	toque(4, Vector2.ZERO, false)
+	var hb1: Array = hud.botao_layout(1)
+	toque(5, hb1[0], true)
+	await frames(2)
+	toque(5, Vector2.ZERO, false)
+	await frames(10)
+	ok("toque na tela de resultado não dispara golpes", n_acoes(eu_h) == acoes1 and eu_h.cd[1] == cd_ant)
+	partida.reiniciar()
+	await frames(3)
+	ok("revanche: HUD volta visível com recargas zeradas", hud.visible and not partida.acabou and eu_h.cd[0] == 0.0 and eu_h.cd[1] == 0.0 and eu_h.vida == eu_h.kit.vida)
+	await frames(30)
+	var acoes2 := n_acoes(eu_h)
+	toque(6, (hud.botao_layout(0) as Array)[0], true)
+	await frames(2)
+	toque(6, Vector2.ZERO, false)
+	await frames(20)
+	ok("revanche: controles respondem de novo", n_acoes(eu_h) > acoes2)
+	partida.controles = null
+	partida.queue_free()
+	partida = null
+	await frames(2)
 
 	print("== Partidas completas bot x bot ==")
 	var completas := 0

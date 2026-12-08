@@ -31,8 +31,8 @@ const VEL_AFASTAR := 2.6            # m/s ao voltar (suave)
 const ESPERA_AFASTAR := 0.2         # s com folga contínua antes de começar a voltar
 const HISTERESE := 0.25             # m de folga exigidos para contar como "liberou"
 const ALTURA_PIVO_MIN := 1.85      # m acima dos pés
-const MASCARA := 1                  # só o cenário (muros, pilares, coberturas)
-const ALTURAS_FIM := [0.0, 1.5, 3.0]
+const MASCARA := 1 | 8              # cenário + peças só da câmera (estandartes)
+const ALTURAS_FIM := [0.0, 0.8, 1.6, 2.6]
 const PASSO_APROX_FIM := 0.45
 
 var partida: Partida
@@ -71,6 +71,8 @@ func configurar(p: Partida) -> void:
 
 func reiniciar() -> void:
 	fim = false
+	if camera:
+		camera.h_offset = 0.0
 	_fim_k = 0.0
 	_pivo_iniciado = false
 	dist = _dist_normal()
@@ -87,12 +89,20 @@ func _dist_normal() -> float:
 	return DIST_NORMAL + (DIST_EXTRA_GOLEM if partida.lutador_local().kit.id == "golem" else 0.0)
 
 
+func _vencedor() -> Lutador:
+	var v: int = partida.vencedor
+	return partida.lutadores[v] if v >= 0 and v < partida.lutadores.size() else partida.lutador_local()
+
+
+func _dist_fim() -> float:
+	return 5.2 + (1.6 if _vencedor().kit.id == "golem" else 0.0)
+
+
 func _pivo_alvo() -> Vector3:
 	var l := partida.lutador_local()
 	if fim:
-		var o := l.oponente
-		var meio := (l.global_position + o.global_position) * 0.5 if o else l.global_position
-		return meio + Vector3.UP * 1.0
+		var w := _vencedor()
+		return w.global_position + Vector3.UP * w.kit.altura * 0.62
 	# altura fixa do pivô (não muda com obstáculos): pelo menos ALTURA_PIVO_MIN, para a esfera da
 	# câmera passar por cima do muro baixo (1,48 m com a tampa; a esfera tem 0,3 m) mesmo com o Arqueiro, que é baixo
 	return l.global_position + Vector3.UP * maxf(l.kit.altura * 0.85 + 0.35, ALTURA_PIVO_MIN)
@@ -103,7 +113,7 @@ func _yaw() -> float:
 
 
 func _pitch() -> float:
-	return lerpf(partida.cam_pitch, -30.0, _fim_k) if fim else partida.cam_pitch
+	return lerpf(partida.cam_pitch, -9.0, _fim_k) if fim else partida.cam_pitch
 
 
 ## Direção do pivô para a câmera (para trás e para cima conforme o pitch) e o vetor "direita".
@@ -118,11 +128,9 @@ func _eixos() -> Array:
 func _pontos_corpo() -> Array:
 	var l := partida.lutador_local()
 	if fim:
-		var pts := []
-		for lu in partida.lutadores:
-			pts.append(lu.global_position + Vector3.UP * lu.kit.altura * 0.5)
-			pts.append(lu.global_position + Vector3.UP * lu.kit.altura * 0.95)
-		return pts
+		var w := _vencedor()
+		return [w.global_position + Vector3.UP * 0.3, w.global_position + Vector3.UP * w.kit.altura * 0.55,
+			w.global_position + Vector3.UP * w.kit.altura * 0.92]
 	return [l.global_position + Vector3.UP * l.kit.altura * 0.7, l.global_position + Vector3.UP * l.kit.altura * 0.92]
 
 
@@ -261,7 +269,7 @@ func _dist_segura(espaco: PhysicsDirectSpaceState3D, pivo: Vector3, h: float, di
 
 func _resolver_fim() -> void:
 	var espaco := get_world_3d().direct_space_state
-	var dn := 9.0
+	var dn := _dist_fim()
 	var pivo := _pivo_alvo()
 	var dir: Vector3 = _eixos()[0]
 	var pts := _pontos_corpo()
@@ -287,7 +295,7 @@ func _resolver_fim() -> void:
 
 func _atualizar_fim(dt: float) -> void:
 	_fim_k = minf(1.0, _fim_k + dt * 0.9)
-	_fim_yaw += dt * 0.06               # gira bem devagar
+	_fim_yaw += dt * 0.03               # gira bem devagar
 	var pivo_alvo := _pivo_alvo()
 	_pivo = _pivo.lerp(pivo_alvo, minf(1.0, 3.0 * dt)) if _pivo_iniciado else pivo_alvo
 	_pivo_iniciado = true
@@ -302,6 +310,8 @@ func _atualizar_fim(dt: float) -> void:
 	camera.global_position = pos
 	if not pos.is_equal_approx(_pivo):
 		camera.look_at(_pivo, Vector3.UP)
+	# vencedor à direita da tela; a esquerda fica para o painel de resultado
+	camera.h_offset = lerpf(0.0, -dist * 0.3, _fim_k)
 
 
 func entrar_fim() -> void:
@@ -309,23 +319,13 @@ func entrar_fim() -> void:
 		return
 	fim = true
 	_fim_k = 0.0
-	# enquadramento final visto de DENTRO da arena: a câmera fica do lado do centro e olha para os
-	# lutadores, com o muro e as árvores ao fundo (nunca por cima do muro, de fora para dentro)
-	# e de lado em relação à linha entre os dois, para nenhum esconder o outro
-	var meio := _pivo_alvo()
-	var para_centro := -Vector3(meio.x, 0.0, meio.z)
+	# enquadramento final: o vencedor de frente (puxado para o lado do centro da arena, para a câmera
+	# não ficar atrás de um muro), deslocado para a direita da tela ao lado do painel
+	var w := _vencedor()
+	var frente := w.frente()
+	var para_centro := -Vector3(w.global_position.x, 0.0, w.global_position.z)
 	para_centro = para_centro.normalized() if para_centro.length() > 0.5 else Vector3.ZERO
-	var l := partida.lutador_local()
-	var linha := Vector3.ZERO
-	if l.oponente:
-		linha = l.oponente.global_position - l.global_position
-		linha.y = 0.0
-	var lado := Vector3(linha.z, 0.0, -linha.x).normalized() if linha.length() > 0.3 else para_centro
-	if para_centro != Vector3.ZERO and lado.dot(para_centro) < 0.0:
-		lado = -lado
-	var oferta := (lado + para_centro * 0.6).normalized() if (lado + para_centro * 0.6).length() > 0.1 else lado
-	if oferta == Vector3.ZERO:
-		_fim_yaw = partida.cam_yaw
-	else:
-		# a câmera fica em pivô + oferta; o olhar aponta para -oferta
-		_fim_yaw = atan2(oferta.x, oferta.z)
+	var oferta := (frente + para_centro * 0.7)
+	oferta = oferta.normalized() if oferta.length() > 0.1 else frente
+	# a câmera fica em pivô + oferta; o olhar aponta para -oferta
+	_fim_yaw = atan2(oferta.x, oferta.z)

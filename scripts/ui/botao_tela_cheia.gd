@@ -12,6 +12,8 @@ const LADO := 46.0            # tamanho do botão (em unidades da tela de 720 de
 const MARGEM := 12.0
 
 static var area := Rect2()    # área do botão em coordenadas do viewport (os controles de toque a ignoram)
+static var _inst: BotaoTelaCheia
+var _fixo := false            # true = uma tela escolheu a posição (colocar); false = canto superior direito
 var _ativo := false
 var _fonte: Font
 
@@ -52,6 +54,28 @@ const JS_INSTALAR := """
 """
 
 
+static func instancia() -> BotaoTelaCheia:
+	return _inst
+
+
+func _enter_tree() -> void:
+	_inst = self
+
+
+## Coloca o botão centrado em `centro`, com lado `lado` (cada tela decide onde ele fica).
+func colocar(centro: Vector2, lado: float) -> void:
+	_fixo = true
+	size = Vector2(lado, lado)
+	position = centro - size * 0.5
+	_atualizar_area()
+
+
+## Volta ao canto superior direito (respeitando as margens seguras).
+func padrao() -> void:
+	_fixo = false
+	_posicionar()
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_fonte = ThemeDB.fallback_font
@@ -66,12 +90,23 @@ func _escala() -> float:
 
 
 func _posicionar() -> void:
+	if _fixo:
+		_atualizar_area()
+		return
 	var vp := get_viewport_rect().size
 	var s := _escala()
+	var m := TemaUI.margens_seguras(get_viewport())
 	size = Vector2(LADO, LADO) * s
-	position = Vector2(vp.x - size.x - MARGEM * s, MARGEM * s)
+	position = Vector2(vp.x - size.x - maxf(MARGEM * s, m.z + 6.0 * s), maxf(MARGEM * s, m.y + 6.0 * s))
+	_atualizar_area()
+
+
+func _atualizar_area() -> void:
+	var vp := get_viewport_rect().size
+	var s := _escala()
 	area = Rect2(position, size).grow(4.0 * s)
-	if OS.has_feature("web"):
+	queue_redraw()
+	if OS.has_feature("web") and vp.x > 0.0:
 		var r := Rect2(area.position / vp, area.size / vp)
 		JavaScriptBridge.eval("window.pvpxBotaoTC = {x: %f, y: %f, w: %f, h: %f};" % [r.position.x, r.position.y, r.size.x, r.size.y], true)
 	queue_redraw()
@@ -106,14 +141,8 @@ func _gui_input(ev: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var s := _escala()
-	var r := Rect2(Vector2.ZERO, size)
-	draw_rect(r, Color(0.05, 0.04, 0.08, 0.55))
-	var m := 11.0 * s
-	var q := r.grow(-m)
-	if _ativo:
-		# em tela cheia: quadrado menor, preenchido (toque para sair)
-		var q2 := q.grow(-3.0 * s)
-		draw_rect(q2, Color(1, 1, 1, 0.9))
-	else:
-		draw_rect(q, Color(1, 1, 1, 0.95), false, 3.0 * s)
+	# octógono do tema com o ícone de quadrado (vazado = janela; preenchido = em tela cheia)
+	var c := size * 0.5
+	var r := minf(size.x, size.y) * 0.5
+	TemaUI.octogono_botao(self, c, r, TemaUI.GRAFITE, TemaUI.CREME, maxf(2.0, r * 0.07))
+	Icones.desenhar(self, "tela_cheia_ativa" if _ativo else "tela_cheia", c, r * 0.95, TemaUI.CREME)

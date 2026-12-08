@@ -67,18 +67,26 @@ OK    andar de lado atrás do pilar: centro da tela fixo (mira parada)  centro a
 OK    andar atrás do pilar girando a câmera: ângulo segue só o toque  desvio 0.0000 rad, colada 0
 OK    esquiva rente ao muro: ângulo do toque e câmera fora do cenário  desvio 0.0000 rad, colada 0, fora 0, dist 0.8–2.9
 OK    cobertura bloqueia flecha (mira pelo toque, não pela posição da câmera)  dist câmera 5.0
-OK    derrota: câmera sobe e enquadra a arena  altura 5.2
+OK    derrota: câmera enquadra o vencedor à direita do painel  vencedor em x=72% da tela
 OK    vida zerada encerra a partida  
 OK    vencedor identificado (sinal terminou)  
 OK    revanche reinicia vida, posições e recargas  
+OK    HUD: ações ficam dentro da tela, à direita  tela (1280.0, 1280.0)
+OK    toque simultâneo: anda e gira a câmera juntos  andou 1.8 m, câmera 0.67 rad
+OK    gesto de câmera sobre os botões não ataca  
+OK    toque no ataque básico perto da borda direita dispara  
+OK    fim de partida esconde a HUD  
+OK    toque na tela de resultado não dispara golpes  
+OK    revanche: HUD volta visível com recargas zeradas  
+OK    revanche: controles respondem de novo  
 OK    partidas bot x bot terminam com vencedor  9/9
-RESULTADO: 74/74
+RESULTADO: 82/82
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
-pantera x arqueiro: venceu arqueiro em 13s
+pantera x arqueiro: venceu arqueiro em 16s
 golem x pantera: venceu golem em 20s
 golem x golem: venceu golem em 34s
 golem x arqueiro: venceu golem em 10s
-arqueiro x pantera: venceu arqueiro em 17s
+arqueiro x pantera: venceu arqueiro em 18s
 arqueiro x golem: venceu golem em 11s
-arqueiro x arqueiro: venceu arqueiro em 17s
+arqueiro x arqueiro: venceu arqueiro em 15s

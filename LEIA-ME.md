@@ -22,9 +22,30 @@ e envie o conteúdo da pasta para a branch `gh-pages` (com um arquivo vazio `.no
 No PC, o mouse funciona como toque (arrastar = câmera, clicar = botões). Também dá para usar o teclado
 para testar: **WASD** move, **Espaço** = ataque, **1–4** = ações, **Q** = botão de elemento do Golem.
 
+## Identidade visual e telas
+
+Estilo único para menu, HUD e resultado em `scripts/ui/tema_ui.gd`: painéis grafite `#202735` com cantos
+chanfrados e superfície fosca, texto creme `#F5E9D6`, ação principal vermelha `#D94B43`, vida do jogador
+turquesa `#45C9BA`, vida do oponente e ultimate em âmbar `#F0AD54`. Ícones de traço grosso em
+`scripts/ui/icones.gd`; retratos renderizados a partir dos próprios modelos (`scripts/ui/retratos.gd`).
+O logo é `assets/ui/logo_pvpx.png`; as imagens de referência estão em `docs/referencias/ui/`.
+
+- **Menu principal:** logo e botões à esquerda (**Jogar** em destaque), os três personagens na arena à
+  direita (`scripts/ui/fundo_menu.gd`). **Jogar** inicia a partida com a última escolha; **Personagens**
+  abre a seleção. A engrenagem no canto superior abre as configurações: tela cheia, dificuldade do
+  computador e sensibilidade da câmera (salvas em `user://config.cfg`).
+- **HUD:** retrato, nome e vida de cada lutador nos cantos de cima; pausa no centro. Joystick embaixo à
+  esquerda; ações em arco embaixo à direita, ataque básico maior e ultimate com anel âmbar próprio (o anel
+  enche durante a recarga e pulsa quando está pronta). Em recarga, o ícone escurece e mostra o tempo
+  restante em número grande. O Golem tem o botão de gema (fortificar) e a indicação do elemento ativo; não
+  tem esquiva. A HUD respeita bordas, entalhes e barras do navegador e se reorganiza em telas mais estreitas.
+- **Resultado:** a HUD some e os controles de combate desligam; o painel mostra Vitória/Derrota e quem
+  venceu, com a câmera enquadrando o vencedor ao lado do painel. **Revanche** reinicia com a HUD zerada;
+  **Trocar personagem** volta à seleção e **Menu** ao menu.
+
 ## Modos
 
-- **Treino (contra o computador):** escolha o seu personagem e o do oponente → LUTAR!
+- **Treino (contra o computador):** **Jogar** no menu, ou **Personagens** para escolher o seu e o do oponente → Lutar.
 - **Jogar com um amigo (mesma rede Wi-Fi):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
   Porta usada: 7777 (UDP).
 
@@ -40,7 +61,11 @@ espera um instante com folga e volta devagar à distância normal, o que evita o
 de um pilar. Duas sondas paralelas ao eixo antecipam um pilar que entra de lado, para a
 aproximação não ser um estalo. Colado num muro ou cobertura com a câmera apontada para trás dele,
 a câmera chega bem perto (o ângulo continua o seu); gire a câmera para afastá-la.
-Na vitória/derrota, os controles somem e a câmera sobe para um enquadramento da arena.
+Na vitória/derrota, os controles somem e a câmera enquadra o vencedor à direita do painel de
+resultado. Os estandartes e o vão das entradas também barram a câmera (camada `so_camera`), sem
+afetar lutadores e flechas.
+
+Para testes no navegador, `?telemetria=1` escreve o estado da partida no console a cada meio segundo.
 
 Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gira):
 - no navegador: `https://gabrielcamargols.github.io/Pvpx/?auto=camera&cenario=pilar`
@@ -53,15 +78,19 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 
 | Área | Função |
 |---|---|
-| Metade esquerda | Joystick dinâmico (aparece onde o polegar encostar) |
-| Arrastar na metade direita | Gira a câmera (mira) |
+| Parte de baixo à esquerda | Joystick dinâmico (aparece onde o polegar encostar) |
+| Arrastar no centro / acima das ações | Gira a câmera (mira). Um gesto que começa na área da câmera continua sendo câmera mesmo se passar por cima dos botões |
 | Botão grande vermelho | Ataque básico |
-| 4 botões em arco | As quatro ações do personagem; o último (roxo) é a ultimate |
-| Botão "II" no topo | Pausa |
-| Quadrado no canto superior direito | Tela cheia (toque de novo para sair). No celular, também trava a tela na horizontal |
+| 4 botões em arco | As quatro ações do personagem; a de anel âmbar é a ultimate |
+| Botão de pausa no topo | Pausa (Continuar, Recomeçar, Configurações, Sair) |
+| Quadrado ao lado da pausa (ou no canto superior direito nos menus) | Tela cheia (toque de novo para sair). No celular, também trava a tela na horizontal |
+
+Joystick e câmera/ações funcionam ao mesmo tempo (vários dedos). O deslocamento da câmera é medido
+por dedo, porque no navegador o `relative` de um arrasto com dois dedos pode vir calculado a partir do
+outro dedo. Ícones do Arqueiro: arco, três flechas, adaga, salto e chuva de flechas.
 
 - Os ataques saem para onde a câmera aponta. Se o oponente estiver perto do centro da tela, uma ajuda de mira de 22° corrige o golpe.
-- **Golem — fortificação elemental:** toque em **ELEM.** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.
+- **Golem — fortificação elemental:** toque na **gema** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.
 - **Arqueiro — Chuva de Flechas:** o primeiro toque em CHUVA entra no modo mira (aparece um círculo amarelo que segue a câmera); o segundo toque dispara. No jogo, um círculo vermelho avisa onde as flechas vão cair.
 
 ## Balanceamento
@@ -97,7 +126,7 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 74 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+São 82 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```
@@ -113,6 +142,11 @@ scripts/partida.gd         regras da partida, projéteis, efeitos, rede (host au
 scripts/lutador.gd         movimento e todas as habilidades
 scripts/arena.gd           clareira octogonal (gerada em código a partir do concept)
 scripts/ui/controles_toque.gd   controles por toque e HUD
+scripts/ui/tema_ui.gd      cores, fontes, painéis chanfrados e Theme compartilhados
+scripts/ui/icones.gd       ícones das ações e da interface
+scripts/ui/retratos.gd     retratos dos personagens (renderizados dos modelos)
+scripts/ui/fundo_menu.gd   cena 3D do fundo do menu
+assets/ui/                 logo
 scripts/bot.gd             oponente do treino
 scripts/jogo.gd            autoload: kits, sala de rede, revanche
 dados/*.tres               valores editáveis de cada personagem
