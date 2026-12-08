@@ -70,6 +70,79 @@ func olhar(de: Vector3, para: Vector3) -> float:
 	return atan2(-d.x, -d.z)
 
 
+func _dist_normal_teste() -> float:
+	return CameraCombate.DIST_NORMAL
+
+
+## Anda com o Arqueiro em `dir` (relativo ao mundo) por `quadros`, com a câmera em `yaw`
+## (+ oscilação de `amp` rad, como o polegar arrastando). Mede, a cada quadro, o desvio entre a
+## orientação da câmera e o toque, a distância, as inversões de sentido da distância, a câmera
+## dentro do cenário e o personagem fora do quadro.
+func trilha_camera(inicio: Vector3, dir: Vector3, yaw: float, amp: float, quadros: int, esquivar: bool) -> Dictionary:
+	if partida:
+		partida.queue_free()
+		await frames(1)
+	partida = Partida.new()
+	get_tree().root.add_child(partida)
+	partida.iniciar({"modo": "local", "kits": ["arqueiro", "golem"], "local_idx": 0, "bots": [false, false]})
+	var ar := partida.lutadores[0]
+	por(ar, inicio, yaw)
+	por(partida.lutadores[1], Vector3(0, 0.05, 0), 0)
+	partida.cam_yaw = yaw
+	partida.cam_pitch = -8.0
+	await frames(30)
+	var esp := partida.get_world_3d().direct_space_state
+	var esf := SphereShape3D.new()
+	esf.radius = 0.15
+	var r := {"desvio": 0.0, "dist_min": 99.0, "dist_max": 0.0, "inversoes": 0, "colada": 0, "fora": 0, "mira": 0.0}
+	var d_ant := partida.cam.dist
+	var sentido := 0
+	for k in quadros + 150:
+		var andando := k < quadros
+		partida.cam_yaw = yaw + sin(k / 60.0 * 2.2) * amp
+		var v := (dir if andando else Vector3.ZERO).rotated(Vector3.UP, -partida.cam_yaw)
+		ar.entrada.mover = Vector2(v.x, -v.z)
+		ar.entrada.yaw_camera = partida.cam_yaw
+		ar.entrada.yaw_mira = partida.cam_yaw
+		if esquivar and k == 10:
+			ar.cd[3] = 0.0
+			apertar(ar, 3)
+		await frames(1)
+		var cam := partida.camera
+		var esperado := Basis(Vector3.UP, partida.cam_yaw) * Basis(Vector3.RIGHT, deg_to_rad(partida.cam_pitch))
+		var bz := cam.global_transform.basis.z.normalized()
+		r["desvio"] = maxf(r["desvio"], bz.angle_to(esperado.z))
+		if OS.has_environment("DEBUG_CAM") and bz.angle_to(esperado.z) > 0.005:
+			print("DESVIO k=%d %.4f" % [k, bz.angle_to(esperado.z)])
+		var d := partida.cam.dist
+		r["dist_min"] = minf(r["dist_min"], d)
+		r["dist_max"] = maxf(r["dist_max"], d)
+		var s := 0 if absf(d - d_ant) < 0.002 else (1 if d > d_ant else -1)
+		if s != 0:
+			if sentido != 0 and s != sentido:
+				r["inversoes"] += 1
+			sentido = s
+		d_ant = d
+		var qs := PhysicsShapeQueryParameters3D.new()
+		qs.shape = esf
+		qs.transform = Transform3D(Basis.IDENTITY, cam.global_position)
+		qs.collision_mask = 1
+		if not esp.intersect_shape(qs, 1).is_empty():
+			r["colada"] += 1
+		if not cam.is_position_in_frustum(ar.global_position + Vector3.UP * ar.kit.altura * 0.85):
+			r["fora"] += 1
+			if OS.has_environment("DEBUG_CAM"):
+				print("FORA k=%d pos %s dist %.2f lim %.2f limcol %.2f ombro %.2f acao %s" % [k, ar.global_position.snapped(Vector3.ONE*0.1), partida.cam.dist, partida.cam._limite, partida.cam._limite_colisao, partida.cam._ombro, ar.acao])
+		if amp == 0.0:
+			# a linha do centro da tela, relativa ao personagem, não pode mudar com a distância
+			var base: Vector3 = partida.cam._pivo_alvo()
+			var rel := cam.global_position - base
+			var fora_do_eixo := rel - esperado.z * rel.dot(esperado.z)
+			r["mira"] = maxf(r["mira"], absf(fora_do_eixo.length() - CameraCombate.OMBRO))
+	r["dist_final"] = partida.cam.dist
+	return r
+
+
 func apertar(l: Lutador, bit: int) -> void:
 	l.entrada.pressionado |= 1 << bit
 
@@ -465,10 +538,23 @@ func _rodar() -> void:
 		qs.transform = Transform3D(Basis.IDENTITY, c3)
 		qs.collision_mask = 1
 		var dentro := not esp.intersect_shape(qs, 1).is_empty()
-		var no_quadro := partida.camera.is_position_in_frustum(ar.global_position + Vector3.UP * 0.8)
+		# cabeça e ombros no quadro (rente a cantos a câmera chega perto e o ângulo não muda,
+		# então as pernas podem ficar abaixo do quadro)
+		var no_quadro := partida.camera.is_position_in_frustum(ar.global_position + Vector3.UP * ar.kit.altura * 0.85)
 		ok("câmera mostra o Arqueiro: " + caso[0], partida.cam.vis_atual >= 0.66 and no_quadro and not dentro,
 			"visível %.0f%%, dist %.1f, alt %.1f" % [partida.cam.vis_atual * 100, partida.cam.dist, partida.cam.alt])
 		ok("mira continua alinhada ao toque: " + caso[0], absf(angle_difference(atan2(-(-partida.camera.global_transform.basis.z).x, -(-partida.camera.global_transform.basis.z).z), partida.cam_yaw)) < 0.02)
+	# trajetos: obstrução entra e sai; o ângulo tem que ser exatamente o do toque
+	var cob := Arena.COBERTURAS[3] as Vector3      # (5.8, 5.4): bloco alto entre câmera e personagem
+	var r1 := await trilha_camera(Vector3(cob.x - 3.0, 0.05, cob.z - 3.4), Vector3(0, 0, 1), PI * 0.5, 0.0, 75, false)
+	ok("andar de lado atrás do pilar sem tocar: ângulo igual ao do toque", r1["desvio"] < 0.005, "desvio máx %.4f rad" % r1["desvio"])
+	ok("andar de lado atrás do pilar: só a distância muda (encurta e volta)", r1["dist_min"] < 4.0 and r1["dist_final"] > _dist_normal_teste() - 0.1, "dist mín %.2f, final %.2f" % [r1["dist_min"], r1["dist_final"]])
+	ok("andar de lado atrás do pilar: sem vai-e-vem nem câmera dentro do cenário", r1["inversoes"] <= 1 and r1["colada"] == 0 and r1["fora"] == 0, "inversões %d, colada %d, fora do quadro %d" % [r1["inversoes"], r1["colada"], r1["fora"]])
+	ok("andar de lado atrás do pilar: centro da tela fixo (mira parada)", r1["mira"] < 0.05, "centro andou %.3f m além do personagem" % r1["mira"])
+	var r2 := await trilha_camera(Vector3(cob.x - 3.0, 0.05, cob.z - 3.4), Vector3(0, 0, 1), PI * 0.5, 0.5, 75, false)
+	ok("andar atrás do pilar girando a câmera: ângulo segue só o toque", r2["desvio"] < 0.005 and r2["colada"] == 0, "desvio %.4f rad, colada %d" % [r2["desvio"], r2["colada"]])
+	var r3 := await trilha_camera(Vector3(-4.6, 0.05, -Arena.APOTEMA + 2.0), Vector3(1, 0, 0), PI, 0.3, 45, true)
+	ok("esquiva rente ao muro: ângulo do toque e câmera fora do cenário", r3["desvio"] < 0.005 and r3["colada"] == 0 and r3["fora"] == 0, "desvio %.4f rad, colada %d, fora %d, dist %.1f–%.1f" % [r3["desvio"], r3["colada"], r3["fora"], r3["dist_min"], r3["dist_max"]])
 	# cobertura bloqueia flecha mesmo com a câmera se reposicionando
 	var cb := Arena.COBERTURAS[1] as Vector3
 	var ar2 := partida.lutadores[0]
@@ -481,7 +567,7 @@ func _rodar() -> void:
 	ar2.entrada.yaw_camera = PI
 	apertar(ar2, 0)
 	await frames(80)
-	ok("cobertura bloqueia flecha com a câmera reposicionada", gb.vida == vg and partida.cam.dist < 5.0, "dist câmera %.1f" % partida.cam.dist)
+	ok("cobertura bloqueia flecha (mira pelo toque, não pela posição da câmera)", gb.vida == vg, "dist câmera %.1f" % partida.cam.dist)
 	# derrota: enquadramento limpo da arena antes do menu
 	gb.global_position = ar2.global_position + Vector3(0, 0, 1.6)
 	ar2.receber_dano(999, gb)

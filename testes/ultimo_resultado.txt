@@ -54,13 +54,19 @@ OK    sol na própria cena, com sombra
 OK    um WorldEnvironment com céu e tonemapper AgX  
 OK    luz ambiente ligada  
 OK    todas as malhas visíveis pela câmera (layers/cull_mask/far)  615 malhas
-OK    câmera mostra o Arqueiro: muro norte, câmera do lado de fora  visível 67%, dist 1.6, alt 0.6
+OK    câmera mostra o Arqueiro: muro norte, câmera do lado de fora  visível 100%, dist 1.9, alt 0.0
 OK    mira continua alinhada ao toque: muro norte, câmera do lado de fora  
-OK    câmera mostra o Arqueiro: canto com pilar, câmera apontada para o canto  visível 100%, dist 1.6, alt 1.2
+OK    câmera mostra o Arqueiro: canto com pilar, câmera apontada para o canto  visível 100%, dist 1.0, alt 0.0
 OK    mira continua alinhada ao toque: canto com pilar, câmera apontada para o canto  
-OK    câmera mostra o Arqueiro: coluna da entrada, câmera do lado de fora  visível 67%, dist 1.6, alt 0.6
+OK    câmera mostra o Arqueiro: coluna da entrada, câmera do lado de fora  visível 100%, dist 2.0, alt 0.0
 OK    mira continua alinhada ao toque: coluna da entrada, câmera do lado de fora  
-OK    cobertura bloqueia flecha com a câmera reposicionada  dist câmera 4.8
+OK    andar de lado atrás do pilar sem tocar: ângulo igual ao do toque  desvio máx 0.0000 rad
+OK    andar de lado atrás do pilar: só a distância muda (encurta e volta)  dist mín 2.95, final 5.19
+OK    andar de lado atrás do pilar: sem vai-e-vem nem câmera dentro do cenário  inversões 1, colada 0, fora do quadro 0
+OK    andar de lado atrás do pilar: centro da tela fixo (mira parada)  centro andou 0.000 m além do personagem
+OK    andar atrás do pilar girando a câmera: ângulo segue só o toque  desvio 0.0000 rad, colada 0
+OK    esquiva rente ao muro: ângulo do toque e câmera fora do cenário  desvio 0.0000 rad, colada 0, fora 0, dist 0.8–2.9
+OK    cobertura bloqueia flecha (mira pelo toque, não pela posição da câmera)  dist câmera 5.0
 OK    derrota: câmera enquadra o vencedor à direita do painel  vencedor em x=72% da tela
 OK    vida zerada encerra a partida  
 OK    vencedor identificado (sinal terminou)  
@@ -74,13 +80,13 @@ OK    toque na tela de resultado não dispara golpes
 OK    revanche: HUD volta visível com recargas zeradas  
 OK    revanche: controles respondem de novo  
 OK    partidas bot x bot terminam com vencedor  9/9
-RESULTADO: 76/76
+RESULTADO: 82/82
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
 pantera x arqueiro: venceu arqueiro em 16s
 golem x pantera: venceu golem em 20s
 golem x golem: venceu golem em 34s
 golem x arqueiro: venceu golem em 10s
-arqueiro x pantera: venceu arqueiro em 17s
+arqueiro x pantera: venceu arqueiro em 18s
 arqueiro x golem: venceu golem em 11s
-arqueiro x arqueiro: venceu arqueiro em 17s
+arqueiro x arqueiro: venceu arqueiro em 15s

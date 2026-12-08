@@ -2,7 +2,11 @@ extends Node
 ## Roteiro de reprodução da câmera (ferramenta de teste, não faz parte do jogo normal).
 ##   app:  godot --path . -- --auto=camera --cenario=muro
 ##   web:  index.html?auto=camera&cenario=muro
-## Cenários: muro, canto, pilar, esquiva, derrota.
+## Cenários: muro, canto, pilar, esquiva, derrota,
+##   pilar_lateral (anda de lado atrás de uma cobertura, sem tocar na câmera),
+##   pilar_girando (o mesmo girando a câmera), esquiva_muro (saltos rente ao muro).
+## Com toque=1 o roteiro só posiciona e mede: quem anda é o jogador (joystick de verdade).
+## Imprime "CAM t yaw_toque yaw_camera pitch_toque pitch_camera dist" a cada 0,1 s.
 ## O Arqueiro anda por roteiro, o Golem se aproxima (bot) e a câmera gira como se fosse o polegar.
 ## Imprime "MARCO <nome>" nos momentos de captura e "METRICAS {json}" no fim.
 
@@ -29,6 +33,12 @@ var _rel_ant := Vector3.ZERO
 var _v_ant := Vector3.ZERO
 var _pitch_ant := -999.0
 var _fim := false
+var _toque := false
+var _parar_golem := false
+var _cam_log := 0.0
+var _dist_cam_ant := -1.0
+var _sentido_dist := 0
+var trajeto := []          # cenários de trajeto: [t_inicio, t_fim, direção do mundo]
 
 
 func configurar(p: Partida, c: String) -> void:
@@ -38,7 +48,35 @@ func configurar(p: Partida, c: String) -> void:
 	golem = p.lutadores[1]
 	partida.controles = null   # o roteiro dirige o Arqueiro; o HUD continua desenhado
 	var A := Arena.APOTEMA
+	_toque = Jogo.args.has("toque")
+	if _toque:
+		partida.controles = partida.get_parent().get("controles") if partida.get_parent() else null
+	var cob := Arena.COBERTURAS[3] as Vector3
+	m["desvio_max_graus"] = 0.0
+	m["inversoes_dist"] = 0
+	m["dist_max"] = 0.0
 	match cenario:
+		"pilar_lateral", "pilar_girando":
+			# a cobertura fica entre a câmera e o Arqueiro enquanto ele anda de lado
+			_por(arq, Vector3(cob.x - 3.0, 0.05, cob.z - 3.4))
+			_por(golem, Vector3(-8.0, 0.05, -8.0))
+			_parar_golem = true
+			yaw_base = PI * 0.5
+			pitch = -6.0           # câmera baixa: a cobertura tapa o eixo de verdade
+			amplitude = 0.0 if cenario == "pilar_lateral" else 0.55
+			duracao = 7.0
+			trajeto = [[0.6, 2.6, Vector3(0, 0, 1)], [3.6, 5.6, Vector3(0, 0, -1)]]
+			marcos = {"pilar_antes": 0.5, "pilar_entrando": 1.3, "pilar_atras": 1.8, "pilar_saindo": 2.8, "pilar_livre": 3.5}
+		"esquiva_muro":
+			_por(arq, Vector3(-4.6, 0.05, -A + 2.0))
+			_por(golem, Vector3(-8.0, 0.05, 8.0))
+			_parar_golem = true
+			yaw_base = PI
+			pitch = -12.0
+			amplitude = 0.35
+			duracao = 6.0
+			trajeto = [[0.5, 1.0, Vector3(1, 0, 0)], [2.6, 3.2, Vector3(-1, 0, 0)]]
+			marcos = {"esq_antes": 0.4, "esq_1": 1.2, "esq_depois": 2.2, "esq_2": 3.5}
 		"muro":
 			# rente ao muro norte, correndo ao longo dele; câmera do lado de fora do muro
 			_por(arq, Vector3(-6.0, 0.05, -A + 1.2))
@@ -82,6 +120,8 @@ func configurar(p: Partida, c: String) -> void:
 			marcos = {"derrota_luta": 0.8}
 	partida.cam_yaw = yaw_base
 	partida.cam_pitch = pitch
+	if Jogo.args.has("duracao"):
+		duracao = float(Jogo.args["duracao"])
 	print("CENARIO ", cenario)
 
 
@@ -94,10 +134,25 @@ func _physics_process(dt: float) -> void:
 	if partida == null or _fim:
 		return
 	t += dt
+	if _parar_golem:
+		golem.velocity = Vector3.ZERO
+		golem.entrada.mover = Vector2.ZERO
+		for i in 5:
+			golem.cd[i] = 99.0
+	if _toque:
+		arq.vida = arq.kit.vida
+		_marcar()
+		if t >= duracao:
+			_fim = true
+			_finalizar()
+		return
 	# câmera girando (como o polegar arrastando)
 	partida.cam_yaw = yaw_base + sin(t * 0.9) * amplitude
 	partida.cam_pitch = pitch
 	var dir := Vector3.ZERO
+	for tr in trajeto:
+		if t >= tr[0] and t < tr[1]:
+			dir = tr[2]
 	match cenario:
 		"muro": dir = Vector3(1, 0, 0) if fmod(t, 6.0) < 3.0 else Vector3(-1, 0, 0)
 		"canto": dir = Vector3(sin(t * 1.3), 0, cos(t * 1.3)) * 0.5
@@ -107,6 +162,9 @@ func _physics_process(dt: float) -> void:
 	var v := dir.rotated(Vector3.UP, -partida.cam_yaw)
 	e.mover = Vector2(v.x, -v.z)
 	e.yaw_camera = partida.cam_yaw
+	if cenario == "esquiva_muro" and (absf(t - 0.8) < dt * 0.5 or absf(t - 2.9) < dt * 0.5):
+		e.pressionado |= 1 << 3       # salto do Arqueiro (esquiva), na direção do trajeto
+		arq.cd[3] = 0.0
 	if cenario == "esquiva" and (absf(t - 2.0) < dt * 0.5 or absf(t - 4.5) < dt * 0.5):
 		# esquiva longa: primeiro ao longo da borda, depois para trás (rumo ao muro)
 		var d := Vector3(-1, 0, 0) if t < 3.0 else Vector3(0, 0, 1)
@@ -123,10 +181,7 @@ func _physics_process(dt: float) -> void:
 		if arq.morto and _morreu_em < 0.0:
 			_morreu_em = t
 			print("MARCO derrota_morte")
-	for nome in marcos:
-		if not _marcos_feitos.has(nome) and t >= marcos[nome]:
-			_marcos_feitos[nome] = true
-			print("MARCO ", nome)
+	_marcar()
 	if _morreu_em > 0.0 and not _marcos_feitos.has("derrota_antes_menu") and t >= _morreu_em + 1.0:
 		_marcos_feitos["derrota_antes_menu"] = true
 		print("MARCO derrota_antes_menu")
@@ -138,6 +193,13 @@ func _physics_process(dt: float) -> void:
 		_finalizar()
 
 
+func _marcar() -> void:
+	for nome in marcos:
+		if not _marcos_feitos.has(nome) and t >= marcos[nome]:
+			_marcos_feitos[nome] = true
+			print("MARCO ", nome)
+
+
 func _process(dt_quadro: float) -> void:
 	if partida == null or partida.camera == null or _fim or t < 0.3:
 		return
@@ -145,6 +207,28 @@ func _process(dt_quadro: float) -> void:
 		return   # depois disso o menu cobre a tela
 	var cam := partida.camera.global_position
 	var espaco := partida.get_world_3d().direct_space_state
+	# a orientação da câmera tem que ser exatamente a do toque (só a distância muda)
+	var cc0: Variant = partida.get("cam")
+	if cc0 and not cc0.fim:
+		var esperado := Basis(Vector3.UP, partida.cam_yaw) * Basis(Vector3.RIGHT, deg_to_rad(partida.cam_pitch))
+		var desvio := rad_to_deg(partida.camera.global_transform.basis.z.normalized().angle_to(esperado.z))
+		m["desvio_max_graus"] = maxf(m["desvio_max_graus"], desvio)
+		var dc: float = cc0.dist
+		m["dist_max"] = maxf(m["dist_max"], dc)
+		if _dist_cam_ant >= 0.0:
+			var sd := 0 if absf(dc - _dist_cam_ant) < 0.002 else (1 if dc > _dist_cam_ant else -1)
+			if sd != 0:
+				if _sentido_dist != 0 and sd != _sentido_dist:
+					m["inversoes_dist"] += 1
+				_sentido_dist = sd
+		_dist_cam_ant = dc
+		_cam_log += dt_quadro
+		if _cam_log >= 0.1:
+			_cam_log = 0.0
+			var fw := -partida.camera.global_transform.basis.z
+			print("CAM %.2f yaw_toque %.4f yaw_cam %.4f pitch_toque %.2f pitch_cam %.2f dist %.2f arq %.1f %.1f lim %.2f col %.2f" % [t,
+				wrapf(partida.cam_yaw, -PI, PI), atan2(-fw.x, -fw.z), partida.cam_pitch, rad_to_deg(asin(clampf(fw.y, -1.0, 1.0))), dc,
+				arq.global_position.x, arq.global_position.z, cc0._limite, cc0._limite_colisao])
 	var livres := 0
 	for h in PONTOS_CORPO:
 		var q := PhysicsRayQueryParameters3D.create(cam, arq.global_position + Vector3.UP * h, 1)
@@ -206,7 +290,7 @@ func _process(dt_quadro: float) -> void:
 		m["viradas_bruscas"] += 1
 		if Jogo.args.has("linha"):
 			var c4: Variant = partida.get("cam")
-			print("VIRADA t=%.2f de %.0f° para %.0f° dist %.2f alt %.2f frente %.2f baixa %.2f lim %.2f" % [t, _pitch_ant, pitch_olhar, c4.dist, c4.alt, c4._olhar_frente, c4._olhar_baixa, c4._limite])
+			print("VIRADA t=%.2f de %.0f° para %.0f° dist %.2f lim %.2f" % [t, _pitch_ant, pitch_olhar, c4.dist, c4._limite])
 	_pitch_ant = pitch_olhar
 	_dist_ant = dist
 
@@ -221,6 +305,8 @@ func _finalizar() -> void:
 	r["pct_escondido"] = snappedf(100.0 * m["escondido"] / n, 0.1)
 	r["pct_colada"] = snappedf(100.0 * m["colada"] / n, 0.1)
 	r["pct_fora_da_arena"] = snappedf(100.0 * m["fora_da_arena"] / n, 0.1)
+	r["desvio_max_graus"] = snappedf(m["desvio_max_graus"], 0.001)
+	r["dist_max"] = snappedf(m["dist_max"], 0.01)
 	print("METRICAS ", JSON.stringify(r))
 	print("FIM_CENARIO")
 	if Jogo.args.has("sair-apos-cenario"):
