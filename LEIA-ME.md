@@ -112,7 +112,7 @@ Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres` e `dados/arqu
 
 Detalhes em `docs/criterios_visuais.md`.
 
-- **Pantera:** o corpo, o rosto e o peitoral vêm do seu Blender (`assets/pantera/pantera_cinza.glb`). Ombreiras, braçadeiras, cinto, costas, saiote, botas e espada são **provisórios**, feitos em código.
+- **Pantera:** o corpo, o rosto e o peitoral vêm do seu Blender, agora com rig (`assets/pantera/pantera_cinza_rig.glb`; o original sem rig continua em `assets/pantera/pantera_cinza.glb`). A animação sai do esqueleto, amostrada pelo tempo de cada golpe; rig completo, documentação e testes em `docs/rig/pantera/`. Ombreiras, braçadeiras, cinto, costas, saiote, botas e espada são **provisórios**, feitos em código e presos aos ossos.
 - **Abas vermelhas:** `AbaFrente` e `AbaTras` são malhas independentes, cada uma ligada a uma cadeia própria de 3 ossos (`Quadril → AbaFrente_1..3` e `Quadril → AbaTras_1..3`) dentro do `Skeleton3D` "EsqueletoAbas". Elas já balançam com o movimento.
 - **Golem e Arqueiro:** modelos e animações **provisórios**, feitos em código.
 - **Para trocar um modelo:** substitua a cena `personagens/<nome>/<nome>_visual.tscn` ou aponte o campo *Visual* do `.tres` para a cena nova. O script do modelo pode estender `VisualBase` e tocar um AnimationPlayer em `animar()`.
