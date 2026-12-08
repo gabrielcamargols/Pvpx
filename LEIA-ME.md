@@ -46,11 +46,11 @@ Detalhes em `docs/criterios_visuais.md`.
 
 ## Testes automáticos
 
-Verificador de referências (sem abrir o Godot; precisa de Python 3). Aponta caminhos `res://`
-inexistentes ou com maiúsculas diferentes (que funcionam no Windows mas quebram no Android),
-ids de ExtResource/SubResource sem declaração, `parent=` inválido, cena principal e autoloads:
+Verificadores oficiais das skills de Godot (em `tools/terceiros/`, licença Apache 2.0; detalhes no LEIA-ME de lá).
+Num clone novo, rode `godot --headless --path . --import` antes, para o Godot registrar os `class_name`.
 ```
-python3 tools/verificar_projeto.py .
+python3 tools/terceiros/check_godot_project.py .                                   # referências quebradas, maiúsculas, uids
+godot --headless --path . --script res://tools/terceiros/check_scripts_compile.gd  # todos os scripts compilam
 ```
 
 Rodada rápida de fumaça (o Godot sai com código 0 mesmo com erro de script, então o que vale é o log):
