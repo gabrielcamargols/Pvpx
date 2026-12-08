@@ -49,7 +49,7 @@ Detalhes em `docs/criterios_visuais.md`.
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 54 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas e a onda, fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+São 60 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```

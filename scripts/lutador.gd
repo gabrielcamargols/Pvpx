@@ -339,7 +339,14 @@ func no_cone(alcance: float, angulo: float, precisao := -1.0) -> bool:
 	var lim := angulo * 0.5 if precisao < 0.0 else precisao
 	# perto demais, o corpo do alvo cobre um ângulo maior
 	lim += rad_to_deg(atan2(o.kit.raio, maxf(0.3, d.length()))) if precisao < 0.0 else 0.0
-	return ang <= lim
+	return ang <= lim and linha_de_visao(o)
+
+
+## Raio no mundo (camada 1: muros e coberturas) entre os dois. Chamado no passo de física.
+func linha_de_visao(o: Lutador) -> bool:
+	var espaco := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(centro(), o.centro(), 1)
+	return espaco.intersect_ray(q).is_empty()
 
 
 func dist_oponente() -> float:

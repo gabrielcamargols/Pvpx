@@ -179,6 +179,18 @@ func _rodar() -> void:
 	ok("ultimate tem preparação (sem dano antes)", carga_meio > 0.3 and carga_meio < 1.0 and vida_meio == v0, "carga %.2f" % carga_meio)
 	ok("ultimate causa dano alto", v0 - g.vida >= p.kit.h4.dano - 0.01, "dano %.0f" % (v0 - g.vida))
 
+	# cobertura entre os dois: golpe corpo a corpo não atravessa
+	var cc := Arena.COBERTURAS[0] as Vector3
+	await nova("pantera", "arqueiro")
+	p = partida.lutadores[0]
+	var arq := partida.lutadores[1]
+	por(p, Vector3(cc.x, 0.05, cc.z - Arena.TAM_COBERTURA.z * 0.5 - 0.5), PI)
+	por(arq, Vector3(cc.x, 0.05, cc.z + Arena.TAM_COBERTURA.z * 0.5 + 0.42), 0)
+	v0 = arq.vida
+	apertar(p, 4)
+	await frames(80)
+	ok("cobertura bloqueia golpe corpo a corpo (ultimate a 3 m)", arq.vida == v0, "dist %.2f m" % p.global_position.distance_to(arq.global_position))
+
 	print("== Golem ==")
 	await nova("golem", "pantera")
 	lg = duelo(0.85 + 0.45 + 1.0)
@@ -373,6 +385,37 @@ func _rodar() -> void:
 	apertar(a, 4)
 	await frames(180)
 	ok("Chuva não acerta fora do círculo", p.vida == v0)
+
+	print("== Cena 3D (checagens da skill godot-3d-essentials) ==")
+	if partida:
+		partida.queue_free()
+		await frames(1)
+	partida = Partida.new()
+	get_tree().root.add_child(partida)
+	partida.iniciar({"modo": "local", "kits": ["pantera", "golem"], "local_idx": 0, "bots": [true, true]})
+	await frames(5)
+	var cam := get_viewport().get_camera_3d()
+	ok("uma câmera atual, a da partida", cam != null and cam == partida.camera)
+	var sois := partida.find_children("*", "DirectionalLight3D", true, false)
+	ok("sol na própria cena, com sombra", sois.size() == 1 and (sois[0] as DirectionalLight3D).shadow_enabled)
+	var envs := partida.find_children("*", "WorldEnvironment", true, false)
+	var env: Environment = envs[0].environment if envs.size() > 0 else null
+	ok("um WorldEnvironment com céu e tonemapper AgX", envs.size() == 1 and env.background_mode == Environment.BG_SKY and env.sky != null and env.sky.sky_material != null and env.tonemap_mode == Environment.TONE_MAPPER_AGX)
+	ok("luz ambiente ligada", env.ambient_light_source != Environment.AMBIENT_SOURCE_DISABLED and env.ambient_light_energy > 0.0)
+	var malhas := partida.find_children("*", "MeshInstance3D", true, false)
+	var fora := 0
+	var sem_malha := 0
+	for m in malhas:
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			sem_malha += 1
+		if (mi.layers & cam.cull_mask) == 0 or cam.global_position.distance_to(mi.global_position) > cam.far:
+			fora += 1
+	ok("todas as malhas visíveis pela câmera (layers/cull_mask/far)", fora == 0 and sem_malha == 0, "%d malhas" % malhas.size())
+	var fr := Engine.get_frames_per_second()
+	partida.queue_free()
+	partida = null
+	await frames(2)
 
 	print("== Fim de partida e revanche ==")
 	await nova("pantera", "arqueiro")

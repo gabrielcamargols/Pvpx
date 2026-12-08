@@ -76,13 +76,15 @@ func _ambiente() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("bdb6cf")
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX   # Linear estourava os brancos (Golem)
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.2                 # AgX dessatura um pouco; volta às cores do concept
 	we.environment = env
 	add_child(we)
 	var sol := DirectionalLight3D.new()
 	sol.name = "Sol"
 	sol.rotation_degrees = Vector3(-52, -38, 0)
-	sol.light_energy = 0.78
+	sol.light_energy = 1.0
 	sol.shadow_enabled = true
 	sol.directional_shadow_max_distance = 60.0
 	add_child(sol)

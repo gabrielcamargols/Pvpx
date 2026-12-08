@@ -51,3 +51,9 @@ Usar sempre a câmera do jogo (terceira pessoa, atrás do personagem), em resolu
 | Arena | Montada em código a partir do concept, cores chapadas. |
 
 Para trocar um provisório: substitua o conteúdo de `personagens/<nome>/<nome>_visual.tscn` (ou aponte o `visual_scene` do arquivo `dados/<nome>.tres`) pela cena do modelo final.
+
+## 5. Iluminação (revisão com a skill godot-3d-essentials)
+
+- Tonemapper **AgX** (antes Linear, que estourava os brancos do Golem), saturação 1,2 para manter as cores do concept.
+- Luz ambiente em cor neutra lilás (`#bdb6cf`), não do céu: o céu deixava tudo azulado.
+- Sol direcional com sombra, energia 1,0; um único WorldEnvironment na cena.

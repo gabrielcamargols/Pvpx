@@ -4,8 +4,6 @@ Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
   OK     as 9 combinações iniciam a partida  (9/9)
 == Colisões ==
   OK     cobertura bloqueia o corpo  (x=-7.55)
-WARNING: Jolt Physics job system exceeded the maximum number of jobs. This should not happen. Please report this. Waiting for jobs to become available...
-     at: CreateJob (modules/jolt_physics/spaces/jolt_job_system.cpp:123)
   OK     entrada/muro seguram o lutador na arena  (x=-13.76)
   OK     muro norte segura o lutador  (z=13.01)
   OK     lutadores não se atravessam  (p=0.20 g=1.50)
@@ -13,6 +11,8 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
 == Pantera ==
   OK     espada acerta de perto  (150 → 141)
   OK     espada não gasta mais que o dano
+WARNING: Jolt Physics job system exceeded the maximum number of jobs. This should not happen. Please report this. Waiting for jobs to become available...
+     at: CreateJob (modules/jolt_physics/spaces/jolt_job_system.cpp:123)
   OK     investida percorre distância longa  (14.2 m)
   OK     investida errada deixa a Pantera exposta  (73 frames recuperando)
   OK     investida errada não causa dano
@@ -23,6 +23,7 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
   OK     esquiva mantém a postura voltada ao combate
   OK     ultimate tem preparação (sem dano antes)  (carga 0.51)
   OK     ultimate causa dano alto  (dano 34)
+  OK     cobertura bloqueia golpe corpo a corpo (ultimate a 3 m)  (dist 3.12 m)
 == Golem ==
   OK     Terra agarra e ergue o alvo  (altura máx 2.20)
   OK     Terra bate no chão: dano + atordoamento  (dano 18)
@@ -56,6 +57,12 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
   OK     Arqueiro finca os pés na Chuva
   OK     Chuva causa dano na área  (dano 25)
   OK     Chuva não acerta fora do círculo
+== Cena 3D (checagens da skill godot-3d-essentials) ==
+  OK     uma câmera atual, a da partida
+  OK     sol na própria cena, com sombra
+  OK     um WorldEnvironment com céu e tonemapper AgX
+  OK     luz ambiente ligada
+  OK     todas as malhas visíveis pela câmera (layers/cull_mask/far)  (615 malhas)
 == Fim de partida e revanche ==
   OK     vida zerada encerra a partida
   OK     vencedor identificado (sinal terminou)
@@ -92,12 +99,12 @@ ERROR: Parameter "material" is null.
      pantera x pantera: venceu pantera em 15s
      pantera x golem: venceu golem em 21s
      pantera x arqueiro: venceu arqueiro em 13s
-     golem x pantera: venceu pantera em 16s
+     golem x pantera: venceu pantera em 17s
      golem x golem: venceu golem em 37s
-     golem x arqueiro: venceu golem em 7s
-     arqueiro x pantera: venceu arqueiro em 14s
+     golem x arqueiro: venceu golem em 9s
+     arqueiro x pantera: venceu arqueiro em 13s
      arqueiro x golem: venceu golem em 11s
      arqueiro x arqueiro: venceu arqueiro em 15s
   OK     partidas bot x bot terminam com vencedor  (9/9)
-RESULTADO: 54/54
+RESULTADO: 60/60
 EXIT 0
