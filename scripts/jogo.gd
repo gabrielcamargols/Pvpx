@@ -16,8 +16,28 @@ var sou_host := false
 var escolhas := ["", ""]       # kit escolhido por slot (0 = host, 1 = convidado)
 var pronto_revanche := [false, false]
 
+# configurações (engrenagem do menu), salvas no aparelho
+var dificuldade := 0.6          # 0.35 fácil · 0.6 normal · 0.85 difícil (bot do treino)
+var sensibilidade := 1.0        # multiplicador do arrasto da câmera
+const ARQ_CONFIG := "user://config.cfg"
+
+
+func carregar_config() -> void:
+	var c := ConfigFile.new()
+	if c.load(ARQ_CONFIG) == OK:
+		dificuldade = float(c.get_value("jogo", "dificuldade", dificuldade))
+		sensibilidade = clampf(float(c.get_value("jogo", "sensibilidade", sensibilidade)), 0.5, 2.0)
+
+
+func salvar_config() -> void:
+	var c := ConfigFile.new()
+	c.set_value("jogo", "dificuldade", dificuldade)
+	c.set_value("jogo", "sensibilidade", sensibilidade)
+	c.save(ARQ_CONFIG)
+
 
 func _ready() -> void:
+	carregar_config()
 	for id in ORDEM:
 		kits[id] = load("res://dados/%s.tres" % id)
 	for a in OS.get_cmdline_user_args():
