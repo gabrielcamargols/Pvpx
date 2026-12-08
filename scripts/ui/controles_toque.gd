@@ -64,6 +64,8 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventScreenTouch:
 		var t := ev as InputEventScreenTouch
+		if t.pressed and BotaoTelaCheia.area.has_point(t.position):
+			return   # toque no botão de tela cheia: não é câmera nem joystick
 		if t.pressed:
 			var b := _botao_em(t.position)
 			if b >= 0:
@@ -295,7 +297,8 @@ func _desenhar_vidas(s: float) -> void:
 	var alt := 26 * s
 	for i in 2:
 		var lu := partida.lutadores[i]
-		var x := 30 * s if i == 0 else size.x - 30 * s - largura
+		# à direita, a barra recua para deixar o canto livre para o botão de tela cheia
+		var x := 30 * s if i == 0 else size.x - 84 * s - largura
 		var y := 28 * s
 		draw_rect(Rect2(x - 3 * s, y - 3 * s, largura + 6 * s, alt + 6 * s), Color(0.05, 0.04, 0.08, 0.85))
 		var f := clampf(lu.vida / lu.kit.vida, 0.0, 1.0)

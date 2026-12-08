@@ -51,6 +51,7 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 | Botão grande vermelho | Ataque básico |
 | 4 botões em arco | As quatro ações do personagem; o último (roxo) é a ultimate |
 | Botão "II" no topo | Pausa |
+| Quadrado no canto superior direito | Tela cheia (toque de novo para sair). No celular, também trava a tela na horizontal |
 
 - Os ataques saem para onde a câmera aponta. Se o oponente estiver perto do centro da tela, uma ajuda de mira de 22° corrige o golpe.
 - **Golem — fortificação elemental:** toque em **ELEM.** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.

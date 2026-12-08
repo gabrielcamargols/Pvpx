@@ -32,6 +32,11 @@ func _ready() -> void:
 	add_child(camada)
 	camada.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# botão de tela cheia: camada própria, acima do HUD e dos menus
+	var camada_tc := CanvasLayer.new()
+	camada_tc.layer = 20
+	add_child(camada_tc)
+	camada_tc.add_child(BotaoTelaCheia.new())
 	ui.theme = _tema()
 	Jogo.conexao_mudou.connect(func(t): if _status: _status.text = t)
 	Jogo.lobby_mudou.connect(func(): if _contexto == "sala" and tela: _tela_sala())

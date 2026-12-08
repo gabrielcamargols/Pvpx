@@ -32,6 +32,8 @@ Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
   OK     Golem fica no lugar ao lançar a Água
   OK     onda acerta e desacelera  (lento 2.1s)
   OK     lentidão reduz a fuga  (3.2 vs 6.1 m/s)
+WARNING: Jolt Physics job system exceeded the maximum number of jobs. This should not happen. Please report this. Waiting for jobs to become available...
+     at: CreateJob (modules/jolt_physics/spaces/jolt_job_system.cpp:123)
   OK     cobertura bloqueia a onda
   OK     Berserk avança sozinho  (7.7 m em 1 s)
   OK     Berserk causa dano no caminho  (dano 8)
@@ -80,10 +82,10 @@ Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
      pantera x arqueiro: venceu arqueiro em 16s
      golem x pantera: venceu golem em 20s
      golem x golem: venceu golem em 34s
-     golem x arqueiro: venceu golem em 9s
-     arqueiro x pantera: venceu arqueiro em 18s
+     golem x arqueiro: venceu golem em 10s
+     arqueiro x pantera: venceu arqueiro em 17s
      arqueiro x golem: venceu golem em 11s
-     arqueiro x arqueiro: venceu arqueiro em 15s
+     arqueiro x arqueiro: venceu arqueiro em 20s
   OK     partidas bot x bot terminam com vencedor  (9/9)
 RESULTADO: 68/68
 EXIT 0
