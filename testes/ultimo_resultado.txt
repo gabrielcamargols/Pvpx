@@ -4,9 +4,9 @@ Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
   OK     as 9 combinações iniciam a partida  (9/9)
 == Colisões ==
   OK     cobertura bloqueia o corpo  (x=-7.55)
+  OK     entrada/muro seguram o lutador na arena  (x=-13.76)
 WARNING: Jolt Physics job system exceeded the maximum number of jobs. This should not happen. Please report this. Waiting for jobs to become available...
      at: CreateJob (modules/jolt_physics/spaces/jolt_job_system.cpp:123)
-  OK     entrada/muro seguram o lutador na arena  (x=-13.76)
   OK     muro norte segura o lutador  (z=13.01)
   OK     lutadores não se atravessam  (p=0.20 g=1.50)
   OK     chão: ninguém cai
@@ -68,15 +68,15 @@ WARNING: Jolt Physics job system exceeded the maximum number of jobs. This shoul
   OK     vencedor identificado (sinal terminou)
   OK     revanche reinicia vida, posições e recargas
 == Partidas completas bot x bot ==
-     pantera x pantera: venceu pantera em 15s
-     pantera x golem: venceu golem em 21s
-     pantera x arqueiro: venceu arqueiro em 13s
-     golem x pantera: venceu pantera em 17s
-     golem x golem: venceu golem em 37s
-     golem x arqueiro: venceu golem em 9s
-     arqueiro x pantera: venceu arqueiro em 13s
+     pantera x pantera: venceu pantera em 11s
+     pantera x golem: venceu golem em 12s
+     pantera x arqueiro: venceu arqueiro em 16s
+     golem x pantera: venceu golem em 20s
+     golem x golem: venceu golem em 34s
+     golem x arqueiro: venceu golem em 10s
+     arqueiro x pantera: venceu arqueiro em 19s
      arqueiro x golem: venceu golem em 11s
-     arqueiro x arqueiro: venceu arqueiro em 15s
+     arqueiro x arqueiro: venceu arqueiro em 24s
   OK     partidas bot x bot terminam com vencedor  (9/9)
 RESULTADO: 60/60
 EXIT 0

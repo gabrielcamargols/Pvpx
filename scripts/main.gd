@@ -173,7 +173,11 @@ func _tela_menu() -> void:
 	_titulo(v, "Arena da Clareira — protótipo", 26, Color.WHITE)
 	v.add_child(Control.new())
 	_botao(v, "Treino (contra o computador)", func(): _contexto = "treino"; _tela_selecao(), 460)
-	_botao(v, "Jogar com um amigo", _tela_amigo, 460)
+	var amigo := _botao(v, "Jogar com um amigo", _tela_amigo, 460)
+	if OS.has_feature("web"):
+		# navegador não abre conexões UDP (ENet): no site, só o treino
+		amigo.disabled = true
+		amigo.text = "Jogar com um amigo (só no app)"
 
 
 func _cartao(pai: Control, id: String, selecionado: bool, ao_clicar: Callable) -> void:

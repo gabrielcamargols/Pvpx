@@ -2,6 +2,17 @@
 
 Arena 1v1 em terceira pessoa para celular. Três personagens: Pantera Cinza, Golem Elemental e Arqueiro.
 
+## Jogar no navegador
+
+**https://gabrielcamargols.github.io/Pvpx/**
+
+Funciona no celular e no PC (no PC, o mouse faz as vezes do dedo; também dá para usar WASD, Espaço e 1–4).
+No navegador existe só o modo Treino: o jogo em rede usa ENet (UDP), que navegadores não suportam.
+A versão web usa o renderizador Compatibility (WebGL 2), mais simples que o Mobile do app.
+
+Para publicar uma versão nova: exporte com o preset **Web** (`godot --headless --path . --export-release "Web" ../build/web/index.html`)
+e envie o conteúdo da pasta para a branch `gh-pages` (com um arquivo vazio `.nojekyll`).
+
 ## Como abrir
 
 1. Instale o **Godot 4.7** (versão padrão, sem C#).

@@ -23,7 +23,7 @@ const C_COPA := [Color("2e8f57"), Color("3aa564"), Color("4bb86c"), Color("267f5
 const C_TRONCO := Color("7a5236")
 const C_TERRA := Color("d9a86a")
 
-var spawn := [Vector3(-10, 0.05, 0), Vector3(10, 0.05, 0)]
+var spawn := [Vector3(-7.5, 0.05, 0), Vector3(7.5, 0.05, 0)]   # câmera não nasce dentro do estandarte
 var spawn_yaw := [-PI * 0.5, PI * 0.5]
 var _rng := RandomNumberGenerator.new()
 var _estatico: StaticBody3D
@@ -86,6 +86,11 @@ func _ambiente() -> void:
 	sol.rotation_degrees = Vector3(-52, -38, 0)
 	sol.light_energy = 1.0
 	sol.shadow_enabled = true
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# navegador (Compatibility) clareia mais a cena: luz mais baixa para manter as cores
+		sol.light_energy = 0.72
+		env.ambient_light_energy = 0.32
+		env.adjustment_saturation = 1.35
 	sol.directional_shadow_max_distance = 60.0
 	add_child(sol)
 
