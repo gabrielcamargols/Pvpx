@@ -30,16 +30,23 @@ para testar: **WASD** move, **Espaço** = ataque, **1–4** = ações, **Q** = b
 
 ## Câmera de combate
 
-`scripts/camera_combate.gd`. Além de não atravessar o cenário, a câmera confere se enxerga o
-**corpo** do personagem (pés, tronco e cabeça). Quando um muro, pilar ou cobertura entra na
-frente, ela se aproxima rápido; se ainda estiver apertado (cantos), sobe um pouco e olha por
-cima. Quando o caminho libera, volta devagar à distância normal. O ângulo continua sendo o do
-seu toque, então a mira e a direção do movimento não mudam. Na vitória/derrota, os controles
-somem e a câmera sobe para um enquadramento da arena com os dois lutadores antes do menu.
+`scripts/camera_combate.gd`. Durante a luta, o cenário só muda a **distância** da câmera ao
+personagem: o ângulo horizontal e o vertical são sempre os do seu toque, sem giro automático,
+troca de lado nem subida. A câmera fica num eixo fixo atrás do ombro e, quando um muro, pilar ou
+cobertura entra no caminho, desliza para a frente nesse eixo só o necessário para ficar do lado do
+personagem (a esfera da câmera nunca atravessa o cenário, e peito e cabeça precisam aparecer).
+Como ela anda sobre a própria linha de visão, o centro da tela e a mira não mexem. Quando libera,
+espera um instante com folga e volta devagar à distância normal, o que evita o vai-e-vem na quina
+de um pilar. Duas sondas paralelas ao eixo antecipam um pilar que entra de lado, para a
+aproximação não ser um estalo. Colado num muro ou cobertura com a câmera apontada para trás dele,
+a câmera chega bem perto (o ângulo continua o seu); gire a câmera para afastá-la.
+Na vitória/derrota, os controles somem e a câmera sobe para um enquadramento da arena.
 
 Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gira):
 - no navegador: `https://gabrielcamargols.github.io/Pvpx/?auto=camera&cenario=pilar`
-  (cenários: `muro`, `canto`, `pilar`, `esquiva`, `derrota`)
+  (cenários: `muro`, `canto`, `pilar`, `esquiva`, `derrota`, `pilar_lateral`, `pilar_girando`, `esquiva_muro`;
+  com `&toque=1` o roteiro só posiciona o Arqueiro e quem anda é você, e o console mostra
+  `CAM ... yaw_toque ... yaw_cam ... dist ...` a cada 0,1 s)
 - no PC: `godot --path . -- --auto=camera --cenario=pilar`
 
 ## Controles por toque
@@ -90,7 +97,7 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 60 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+São 74 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```

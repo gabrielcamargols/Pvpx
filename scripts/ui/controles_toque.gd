@@ -94,7 +94,10 @@ func _input(ev: InputEvent) -> void:
 				v = v.normalized()
 			_joy_vetor = v
 		elif info["tipo"] == "cam":
-			_cam_delta += d.relative
+			# deslocamento medido por dedo: no navegador, o `relative` de um arrasto com dois dedos
+			# pode vir calculado a partir da posição do outro dedo (a câmera dava voltas ao andar)
+			_cam_delta += d.position - (info["pos"] as Vector2)
+			info["pos"] = d.position
 	elif ev is InputEventKey and not ev.is_echo():
 		var k := ev as InputEventKey
 		var sinal := 1.0 if k.pressed else 0.0
