@@ -46,6 +46,21 @@ Detalhes em `docs/criterios_visuais.md`.
 
 ## Testes automáticos
 
+Verificador de referências (sem abrir o Godot; precisa de Python 3). Aponta caminhos `res://`
+inexistentes ou com maiúsculas diferentes (que funcionam no Windows mas quebram no Android),
+ids de ExtResource/SubResource sem declaração, `parent=` inválido, cena principal e autoloads:
+```
+python3 tools/verificar_projeto.py .
+```
+
+Rodada rápida de fumaça (o Godot sai com código 0 mesmo com erro de script, então o que vale é o log):
+```
+godot --headless --path . --fixed-fps 60 --quit-after 600 --scene res://cenas/main.tscn -- --auto=treino --p1=pantera --p2=golem --bot1 > run.log 2>&1
+grep -nE "^ *(SCRIPT ERROR|ERROR):" run.log      # nenhuma linha = passou
+```
+
+Bateria de combate:
+
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```

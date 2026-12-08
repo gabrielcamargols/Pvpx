@@ -42,13 +42,20 @@ func _ready() -> void:
 	_espada(espada)
 
 
+## Materiais estilizados, compartilhados por todas as Panteras. Uma cópia por instância fazia o
+## Godot acusar "material is null" ao liberar uma partida com duas Panteras (mesma malha do GLB).
+static var _mats_estilizados := {}
+
+
 func _aplicar_estilo_glb(n: Node) -> void:
 	# cel shading + contorno nos materiais vindos do Blender, mantendo as cores
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s)
-			if m is BaseMaterial3D:
+			if m is BaseMaterial3D and _mats_estilizados.has(m):
+				mi.set_surface_override_material(s, _mats_estilizados[m])
+			elif m is BaseMaterial3D:
 				var nm := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 				nm.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 				nm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -62,6 +69,7 @@ func _aplicar_estilo_glb(n: Node) -> void:
 					nm.albedo_color = ACO_CLARO
 				if not nome.begins_with("Olho") and not nome.begins_with("Sobrancelha") and not nome.begins_with("Nariz"):
 					nm.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.012 / S)
+				_mats_estilizados[m] = nm
 				mi.set_surface_override_material(s, nm)
 	for c in n.get_children():
 		_aplicar_estilo_glb(c)
