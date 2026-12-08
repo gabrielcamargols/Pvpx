@@ -65,7 +65,9 @@ Na vitória/derrota, os controles somem e a câmera enquadra o vencedor à direi
 resultado. Os estandartes e o vão das entradas também barram a câmera (camada `so_camera`), sem
 afetar lutadores e flechas.
 
-Para testes no navegador, `?telemetria=1` escreve o estado da partida no console a cada meio segundo.
+Para testes no navegador, `?telemetria=1` escreve o estado da partida no console a cada meio segundo
+e, a cada ação do jogador, uma linha `ACAO ... yaw ... mira ... mover ...` (e `PROJ` para projéteis).
+`&bot_parado=1` deixa o oponente do treino parado.
 
 Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gira):
 - no navegador: `https://gabrielcamargols.github.io/Pvpx/?auto=camera&cenario=pilar`
@@ -89,9 +91,18 @@ Joystick e câmera/ações funcionam ao mesmo tempo (vários dedos). O deslocame
 por dedo, porque no navegador o `relative` de um arrasto com dois dedos pode vir calculado a partir do
 outro dedo. Ícones do Arqueiro: arco, três flechas, adaga, salto e chuva de flechas.
 
-- Os ataques saem para onde a câmera aponta. Se o oponente estiver perto do centro da tela, uma ajuda de mira de 22° corrige o golpe.
+- **Mira fixa no centro da tela.** Você mira girando a câmera; os golpes e projéteis vão para o ponto
+  sob a mira, mesmo andando de lado ou com a câmera aproximada de um muro (as linhas do personagem e
+  da câmera convergem nesse ponto, já que a câmera fica atrás do ombro). Não há ajuda de mira
+  automática. A mira fica vermelha sobre o oponente e âmbar mirando a Chuva.
+  - Pantera: espada, golpe com o cabo, investida (direção da mira no momento da ativação) e golpe
+    carregado da ultimate. A esquiva lateral segue o joystick.
+  - Golem: agarrão e onda de água; o Berserk começa na direção da mira e depois o joystick conduz.
+    O giro de ar continua em volta do Golem.
+  - Arqueiro: tiro, Disparo Triplo (a rajada acompanha a mira) e adaga. A esquiva longa segue o joystick.
+  - Alcances e áreas de acerto não mudaram; flechas saem do Arqueiro e as coberturas continuam bloqueando.
 - **Golem — fortificação elemental:** toque na **gema** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.
-- **Arqueiro — Chuva de Flechas:** o primeiro toque em CHUVA entra no modo mira (aparece um círculo amarelo que segue a câmera); o segundo toque dispara. No jogo, um círculo vermelho avisa onde as flechas vão cair.
+- **Arqueiro — Chuva de Flechas:** o primeiro toque na chuva entra no modo mira: um disco âmbar no chão mostra a área exata onde as flechas vão cair (o mesmo raio e o mesmo centro do golpe), sob a mira; o segundo toque dispara. No jogo, um círculo vermelho avisa onde as flechas vão cair.
 
 ## Balanceamento
 
@@ -126,7 +137,7 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 82 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+São 98 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```

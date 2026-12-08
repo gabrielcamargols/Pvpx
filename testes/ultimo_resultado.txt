@@ -53,7 +53,7 @@ OK    uma câmera atual, a da partida
 OK    sol na própria cena, com sombra  
 OK    um WorldEnvironment com céu e tonemapper AgX  
 OK    luz ambiente ligada  
-OK    todas as malhas visíveis pela câmera (layers/cull_mask/far)  615 malhas
+OK    todas as malhas visíveis pela câmera (layers/cull_mask/far)  617 malhas
 OK    câmera mostra o Arqueiro: muro norte, câmera do lado de fora  visível 100%, dist 1.9, alt 0.0
 OK    mira continua alinhada ao toque: muro norte, câmera do lado de fora  
 OK    câmera mostra o Arqueiro: canto com pilar, câmera apontada para o canto  visível 100%, dist 1.0, alt 0.0
@@ -71,6 +71,22 @@ OK    derrota: câmera enquadra o vencedor à direita do painel  vencedor em x=7
 OK    vida zerada encerra a partida  
 OK    vencedor identificado (sinal terminou)  
 OK    revanche reinicia vida, posições e recargas  
+OK    mira: o ponto mirado fica exatamente no centro da tela  0.0 px do centro
+OK    Arqueiro: tiro andando de lado segue a mira, não o movimento  flecha 0.0° da mira; movimento a 87° dela
+OK    Arqueiro: a flecha passa pelo ponto sob a mira  0.05 m de lado
+OK    Arqueiro: Disparo Triplo andando de lado sai na direção da mira  3 flechas, desvio máx 2.2° (dispersão 4°)
+OK    Arqueiro: golpe de adaga vira para a mira  0.0° da mira
+OK    Arqueiro: Chuva cai exatamente no círculo mostrado antes de confirmar  centro a 0.00 m, raio 3.3/3.3
+OK    mira: alinhada ao centro com a câmera aproximada perto do muro  câmera a 3.5 m, 0.0 px do centro
+OK    Pantera: investida na direção horizontal da mira na ativação  0.0° da mira; movimento a 87°
+OK    Pantera: espada andando de lado vira para a mira  0.0° da mira
+OK    Pantera: golpe com o cabo andando de lado vira para a mira  0.0° da mira
+OK    Pantera: golpe carregado sai na direção da mira  0.0° da mira
+OK    Pantera: esquiva lateral segue o comando de movimento  3° do movimento
+OK    Golem: onda de água sai na direção da mira  0.0° da mira
+OK    Golem: agarrão vira para a mira  0.0° da mira
+OK    Golem: Berserk começa na direção da mira  2.5° da mira
+OK    Golem: no Berserk o jogador continua conduzindo a direção  virou 77° em 1 s
 OK    HUD: ações ficam dentro da tela, à direita  tela (1280.0, 1280.0)
 OK    toque simultâneo: anda e gira a câmera juntos  andou 1.8 m, câmera 0.67 rad
 OK    gesto de câmera sobre os botões não ataca  
@@ -80,13 +96,13 @@ OK    toque na tela de resultado não dispara golpes
 OK    revanche: HUD volta visível com recargas zeradas  
 OK    revanche: controles respondem de novo  
 OK    partidas bot x bot terminam com vencedor  9/9
-RESULTADO: 82/82
+RESULTADO: 98/98
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
-pantera x arqueiro: venceu arqueiro em 16s
-golem x pantera: venceu golem em 20s
+pantera x arqueiro: venceu arqueiro em 13s
+golem x pantera: venceu pantera em 16s
 golem x golem: venceu golem em 34s
-golem x arqueiro: venceu golem em 10s
-arqueiro x pantera: venceu arqueiro em 18s
+golem x arqueiro: venceu golem em 9s
+arqueiro x pantera: venceu arqueiro em 16s
 arqueiro x golem: venceu golem em 11s
-arqueiro x arqueiro: venceu arqueiro em 15s
+arqueiro x arqueiro: venceu arqueiro em 17s

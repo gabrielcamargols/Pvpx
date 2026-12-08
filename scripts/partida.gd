@@ -9,7 +9,11 @@ extends Node3D
 signal terminou(vencedor: int)
 
 const SNAP_A_CADA := 2          # envia estado a cada 2 frames de física (30 Hz)
-const ASSIST_MIRA := 22.0       # graus de ajuda de mira no celular
+var _telemetria: bool = Jogo.args.has("telemetria")
+var _log_acao := ""
+var _log_fase := ""
+var mira_no_oponente := false   # o centro da tela está sobre o oponente (HUD pinta a mira)
+const ALCANCE_MIRA := 60.0      # m: até onde o raio do centro da tela procura o alvo da mira
 
 var modo := "local"
 var local_idx := 0
@@ -117,6 +121,21 @@ func _criar_camera() -> void:
 	_mira_preview.material_override = m
 	_mira_preview.visible = false
 	add_child(_mira_preview)
+	# área exata onde as flechas caem: disco translúcido do mesmo raio da Chuva (borda = raio)
+	var disco := MeshInstance3D.new()
+	disco.mesh = _malha_anel(1.0, 0.0)
+	var md := StandardMaterial3D.new()
+	md.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	md.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	md.albedo_color = Color(0.94, 0.68, 0.33, 0.28)
+	md.no_depth_test = true
+	md.cull_mode = BaseMaterial3D.CULL_DISABLED
+	disco.material_override = md
+	_mira_preview.add_child(disco)
+	var centro_m := MeshInstance3D.new()
+	centro_m.mesh = _malha_anel(0.07, 0.0, 16)
+	centro_m.material_override = m
+	_mira_preview.add_child(centro_m)
 
 
 func girar_camera(delta: Vector2) -> void:
@@ -137,6 +156,38 @@ func _atualizar_camera(dt: float) -> void:
 		var c := o.global_position + Vector3.UP * o.kit.altura * 0.5
 		var perto := cam.distance_to(c) < o.kit.raio + o.kit.altura * 0.5 + 0.9
 		o.visual.transparencia(0.75 if perto else 0.0)
+
+
+## Ponto do mundo sob a mira fixa no centro da tela: o raio do centro da câmera, a partir do
+## personagem (nada entre a câmera e ele conta), até o primeiro cenário ou lutador.
+func ponto_da_mira() -> Vector3:
+	var l := lutador_local()
+	if camera == null:
+		return l.global_position + l.frente() * 20.0
+	var fw := -camera.global_transform.basis.z
+	var origem := camera.global_position
+	# começa na altura do personagem ao longo do raio (a câmera pode estar colada a um muro atrás)
+	var ate_pers := maxf(0.0, (l.global_position - origem).dot(fw))
+	var de := origem + fw * ate_pers
+	var q := PhysicsRayQueryParameters3D.create(de, de + fw * ALCANCE_MIRA, 1 | 2, [l.get_rid()])
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	mira_no_oponente = not r.is_empty() and r["collider"] is Lutador
+	return r["position"] if not r.is_empty() else de + fw * ALCANCE_MIRA
+
+
+## Direção horizontal de ataque: do personagem até o ponto sob a mira (as linhas convergem no
+## centro da tela, apesar de a câmera ficar atrás do ombro). Com o ponto colado no personagem, usa
+## a direção da câmera, para a mira não "virar" ao passar perto de um muro.
+func yaw_da_mira() -> float:
+	var l := lutador_local()
+	var d := ponto_da_mira() - l.global_position
+	d.y = 0.0
+	var h := d.length()
+	if h < 0.05:
+		return cam_yaw
+	var conv := atan2(-d.x, -d.z)
+	var k := clampf((h - 1.5) / 2.0, 0.0, 1.0)
+	return lerp_angle(cam_yaw, conv, k)
 
 
 ## Ponto do chão para onde a câmera aponta (mira da Chuva de Flechas).
@@ -180,14 +231,18 @@ func _physics_process(dt: float) -> void:
 	for i in 2:
 		var l := lutadores[i]
 		if bots.has(i):
-			bots[i].pensar(dt)
+			if Jogo.args.has("bot_parado"):   # diagnóstico: oponente parado (testes de mira no navegador)
+				l.entrada.mover = Vector2.ZERO
+				l.entrada.pressionado = 0
+			else:
+				bots[i].pensar(dt)
 		elif i == local_idx and controles and modo != "teste":
 			controles.preencher(l.entrada, self)
 		elif modo == "host" and i != local_idx:
 			pass   # entrada já chegou por RPC
 	if not acabou:
 		for l in lutadores:
-			_aplicar_assistencia(l)
+			_definir_mira(l)
 			l.simular(dt)
 	else:
 		for l in lutadores:
@@ -195,6 +250,8 @@ func _physics_process(dt: float) -> void:
 			l.entrada.mover = Vector2.ZERO
 			l.simular(dt)
 	_simular_proj(dt)
+	if _telemetria:
+		_log_mira()
 	if modo == "host" and _frame % SNAP_A_CADA == 0 and Jogo.conectado():
 		_snapshot.rpc(_montar_snapshot())
 
@@ -211,18 +268,29 @@ func _process(dt: float) -> void:
 			_atualizar_visual_proj(p, dt)
 
 
-func _aplicar_assistencia(l: Lutador) -> void:
-	# ajuda de mira: se o oponente está quase no centro da câmera, os ataques miram nele
-	l.entrada.yaw_mira = l.entrada.yaw_camera
-	if l.oponente == null or l.oponente.morto:
+## Quem joga pelo toque já chega com yaw_mira (mira do centro da tela, em preencher ou pela rede).
+## Bots e testes miram pela direção da própria "câmera". Sem ajuda de mira automática: o ataque
+## vai exatamente para onde a mira aponta.
+func _definir_mira(l: Lutador) -> void:
+	var humano_local := l.indice == local_idx and controles != null and modo != "teste"
+	var humano_remoto := modo == "host" and l.indice != local_idx and not bots.has(l.indice)
+	if not humano_local and not humano_remoto:
+		l.entrada.yaw_mira = l.entrada.yaw_camera
+
+
+## Diagnóstico (?telemetria=1): a cada ação/fase do jogador local, o rumo do ataque, a mira e o
+## movimento, para conferir no navegador que o golpe segue a mira e não o joystick.
+func _log_mira() -> void:
+	var l := lutador_local()
+	if l.acao == _log_acao and l.fase == _log_fase:
 		return
-	var d := l.oponente.global_position - l.global_position
-	d.y = 0
-	if d.length() < 0.1 or d.length() > 30.0:
+	_log_acao = l.acao
+	_log_fase = l.fase
+	if l.acao == "":
 		return
-	var alvo := atan2(-d.x, -d.z)
-	if absf(rad_to_deg(angle_difference(l.entrada.yaw_camera, alvo))) <= ASSIST_MIRA:
-		l.entrada.yaw_mira = alvo
+	var v := Vector3(l.velocity.x, 0, l.velocity.z)
+	print("ACAO %s fase %s yaw %.3f mira %.3f vel_yaw %.3f vel %.1f mover %.2f,%.2f cam %.3f" % [l.acao, l.fase, wrapf(l.yaw, -PI, PI),
+		wrapf(l.entrada.yaw_mira, -PI, PI), atan2(-v.x, -v.z), v.length(), l.entrada.mover.x, l.entrada.mover.y, wrapf(cam_yaw, -PI, PI)])
 
 
 func _ao_morrer(quem: Lutador) -> void:
@@ -241,6 +309,14 @@ func _ao_morrer(quem: Lutador) -> void:
 # ------------------------------------------------------------------ projéteis e áreas
 
 func _novo(p: Dictionary) -> Dictionary:
+	if _telemetria and int(p.get("dono", -1)) == local_idx:
+		var v := Vector3.ZERO
+		if p.get("dir", null) is Vector3:
+			v = p["dir"]
+		elif p.get("vel", null) is Vector3:
+			v = p["vel"]
+		var c: Vector3 = p["pos"]
+		print("PROJ %s yaw %.3f pos %.2f %.2f" % [p["tipo"], atan2(-v.x, -v.z) if v != Vector3.ZERO else 0.0, c.x, c.z])
 	p["id"] = _prox_id
 	_prox_id += 1
 	_proj.append(p)
@@ -683,16 +759,17 @@ func _enviar_entrada() -> void:
 		if l.entrada.pressionado & (1 << b):
 			_cont_local[b] += 1
 	l.entrada.pressionado = 0
-	_entrada_remota.rpc_id(1, l.entrada.mover, l.entrada.yaw_camera, _cont_local, l.entrada.mira)
+	_entrada_remota.rpc_id(1, l.entrada.mover, l.entrada.yaw_camera, _cont_local, l.entrada.mira, l.entrada.yaw_mira)
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _entrada_remota(mover: Vector2, yaw_cam: float, cont: PackedInt32Array, mira: Vector3) -> void:
+func _entrada_remota(mover: Vector2, yaw_cam: float, cont: PackedInt32Array, mira: Vector3, yaw_mira: float) -> void:
 	if modo != "host":
 		return
 	var l := lutadores[1 - local_idx]
 	l.entrada.mover = mover
 	l.entrada.yaw_camera = yaw_cam
+	l.entrada.yaw_mira = yaw_mira
 	l.entrada.mira = mira
 	for b in mini(9, cont.size()):
 		if cont[b] > _cont_remoto[b]:

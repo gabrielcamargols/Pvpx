@@ -229,7 +229,7 @@ func preencher(e: Lutador.Entrada, p: Partida) -> void:
 		m = Vector2(m.x, -m.y)   # tela: y para baixo
 	e.mover = m
 	e.yaw_camera = p.cam_yaw
-	e.yaw_mira = p.cam_yaw
+	e.yaw_mira = p.yaw_da_mira()     # mira fixa no centro da tela
 	var l := p.lutador_local()
 	if mirando_chuva or (_pendente & (1 << 4) and l.kit.id == "arqueiro"):
 		e.mira = p.ponto_mira(l.kit.h4.alcance)
@@ -299,6 +299,7 @@ func _draw() -> void:
 		return
 	var s: float = _L["s"]
 	var l := partida.lutador_local()
+	_desenhar_mira(s)
 	_desenhar_lutadores(s)
 	_desenhar_joystick(s)
 	for b in _L["botoes"]:
@@ -315,6 +316,27 @@ func _draw() -> void:
 		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, float(_L["mt"]) + 74.0 * s), Vector2(w, 40.0 * s))
 		TemaUI.painel(self, r, Color(TemaUI.GRAFITE, 0.88), TemaUI.AMBAR, 2.0 * s, 10.0 * s, false)
 		TemaUI.texto(self, r.get_center(), dica, tam, TemaUI.CREME)
+
+
+## Mira fixa no centro da área jogável (o centro da câmera): quatro traços grossos com contorno
+## escuro, legível sobre céu claro e chão. Vermelha sobre o oponente; âmbar mirando a Chuva.
+func _desenhar_mira(s: float) -> void:
+	var c := size * 0.5
+	var cor := TemaUI.CREME
+	if mirando_chuva:
+		cor = TemaUI.AMBAR
+	elif partida.mira_no_oponente:
+		cor = TemaUI.VERMELHO
+	var vao := 9.0 * s
+	var comp := 15.0 * s
+	var esp := 4.0 * s
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var a: Vector2 = c + d * vao
+		var b: Vector2 = c + d * (vao + comp)
+		draw_line(a - d * 1.5 * s, b + d * 1.5 * s, Color(TemaUI.GRAFITE_ESCURO, 0.85), esp + 3.0 * s)
+		draw_line(a, b, cor, esp)
+	draw_circle(c, 4.0 * s, Color(TemaUI.GRAFITE_ESCURO, 0.85))
+	draw_circle(c, 2.4 * s, cor)
 
 
 func _desenhar_lutadores(s: float) -> void:

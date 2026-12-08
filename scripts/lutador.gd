@@ -11,7 +11,7 @@ const BIT_FORTIFICAR := 5   # bits 5..8 = fortificar elemento 1..4 (Golem)
 class Entrada:
 	var mover := Vector2.ZERO        # x = direita, y = frente (relativo à câmera)
 	var yaw_camera := 0.0            # direção da câmera (movimento relativo a ela)
-	var yaw_mira := 0.0              # direção de ataque (câmera + ajuda de mira)
+	var yaw_mira := 0.0              # direção de ataque (mira fixa no centro da tela)
 	var pressionado := 0             # bits: 0 ataque, 1..4 habilidades, 5..8 fortificar
 	var mira := Vector3.ZERO         # ponto no chão (Chuva de Flechas)
 
@@ -511,6 +511,7 @@ func _tick_acao(dt: float) -> void:
 				terminar_acao()
 		"triplo":
 			_mover_livre(dt, 0.5, false)
+			yaw = lerp_angle(yaw, entrada.yaw_mira, minf(1.0, 12.0 * dt))   # a rajada segue a mira
 			var n := int(dados.get("n", 0))
 			if n < 3 and t >= h.preparo + n * 0.09:
 				dados["n"] = n + 1
