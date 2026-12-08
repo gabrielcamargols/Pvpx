@@ -1,8 +1,11 @@
 extends VisualBase
 ## Pantera Cinza (Guerreiro).
-## FINAL (Blender): corpo, rosto e peitoral → assets/pantera/pantera_cinza.glb
+## FINAL (Blender, com rig): corpo, rosto e peitoral → assets/pantera/pantera_cinza_rig.glb
+##   (68 ossos de deformação; rig de controle completo em docs/rig/pantera/Pantera_rig.blend).
+##   A animação vem do esqueleto: as ações do GLB são amostradas pelo tempo de cada golpe (acao_t),
+##   então o golpe na tela bate exatamente com o tempo do jogo.
 ## PROVISÓRIO (código): ombreiras, braçadeiras, cinto, placa das costas, placas do saiote, joelheiras,
-##   botas, espada e as duas abas vermelhas. Animação provisória (o modelo ainda não tem rig).
+##   botas, espada e as duas abas vermelhas — presos aos ossos por BoneAttachment3D.
 ## Abas vermelhas: malhas independentes (AbaFrente, AbaTras), cada uma com sua própria cadeia de
 ##   3 ossos ligada ao osso "Quadril" do Skeleton3D "EsqueletoAbas". Ao trocar pelo rig final,
 ##   mantenha os nomes das cadeias: Quadril → AbaFrente_1..3 e Quadril → AbaTras_1..3.
@@ -21,25 +24,55 @@ var modelo: Node3D
 var braco_espada: Node3D
 var espada: Node3D
 var brilho: MeshInstance3D
-var esqueleto: Skeleton3D
+var esqueleto: Skeleton3D          # abas (cadeias próprias)
 var _ossos := {}
+var esq: Skeleton3D                # esqueleto do modelo
+var _anims := {}                   # nome → Animation
+var _faixas := {}                  # nome → [[osso, tipo, trilha], ...]
+var _ossos_rosto: Array[int] = []
+var _acao_ant := ""
+var _peso_acao := 0.0
+var _ultima_acao := []             # [nome, t] da última pose de golpe (para soltar suave)
+var _t_morte := 0.0
+var _piscar_em := 2.0
+const OSSOS_ROSTO := ["Mandibula", "Orelha1.L", "Orelha2.L", "Orelha1.R", "Orelha2.R", "Olho.L", "Olho.R",
+	"Pupila.L", "Pupila.R", "Sobrancelha.L", "Sobrancelha.R"]
+const ANIMS := ["Guarda", "Corrida_Guarda", "Golpe_Espada", "Golpe_Cabo", "Investida_Pose", "Investida_Recupera",
+	"Esquiva_Direita", "Esquiva_Esquerda", "Ultimate_Carga", "Ultimate_Golpe", "Atordoado", "Dano", "Morte",
+	"Expr_Neutra", "Expr_Combate", "Expr_Impacto", "Expr_Esforco", "Piscar"]
 
 
 func _ready() -> void:
 	corpo = pivo(self, "Corpo", Vector3.ZERO)
-	modelo = load("res://assets/pantera/pantera_cinza.glb").instantiate()
+	modelo = load("res://assets/pantera/pantera_cinza_rig.glb").instantiate()
 	modelo.name = "Modelo_Blender"
 	modelo.scale = Vector3.ONE * S
 	modelo.position = Vector3(0, 0.5 * S, 0)
 	modelo.rotation_degrees.y = 90.0
 	corpo.add_child(modelo)
 	_aplicar_estilo_glb(modelo)
+	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	var ap: AnimationPlayer = modelo.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in ANIMS:
+		_preparar_anim(ap.get_animation(n), n)
+	ap.stop()
+	ap.process_mode = Node.PROCESS_MODE_DISABLED     # as ações são amostradas aqui, não tocadas
+	for n in OSSOS_ROSTO:
+		_ossos_rosto.append(esq.find_bone(n))
+	_aplicar_pose([["Guarda", 0.0, 1.0]])             # retrato e primeiro quadro já em guarda, com a espada
+	# armadura provisória: montada no espaço do corpo e depois presa ao osso mais próximo
 	var arm := pivo(corpo, "Armadura_PROVISORIA", Vector3.ZERO)
 	_armadura(arm)
 	_abas(corpo)
-	braco_espada = pivo(corpo, "BracoEspada", Vector3(0.46, 1.08, 0.0))
-	espada = pivo(braco_espada, "Espada_PROVISORIA", Vector3(0.06, -0.62, -0.08))
+	braco_espada = _anexo("Arma.R")
+	espada = pivo(braco_espada, "Espada_PROVISORIA", Vector3.ZERO)   # punho no soquete; lâmina ao longo do osso
 	_espada(espada)
+	_prender_armadura(arm)
+	var anexo_q := _anexo("Quadril")
+	var gt := esqueleto.global_transform
+	esqueleto.get_parent().remove_child(esqueleto)
+	anexo_q.add_child(esqueleto)
+	esqueleto.global_transform = gt
 
 
 ## Materiais estilizados, compartilhados por todas as Panteras. Uma cópia por instância fazia o
@@ -242,72 +275,187 @@ func _malha_folha(comp: float, larg: float, esp: float) -> ArrayMesh:
 	return st.commit()
 
 
-# ---------------------------------------------------------------- animação provisória
+# ---------------------------------------------------------------- esqueleto: anexos e amostragem
+
+var _anexos := {}
+
+func _anexo(osso: String) -> BoneAttachment3D:
+	if _anexos.has(osso):
+		return _anexos[osso]
+	var b := BoneAttachment3D.new()
+	b.name = "Anexo_" + osso.replace(".", "_")
+	b.bone_name = osso
+	esq.add_child(b)
+	_anexos[osso] = b
+	return b
+
+
+## Cada peça da armadura vai para o osso mais próximo do seu centro (pés: osso do pé).
+func _prender_armadura(arm: Node3D) -> void:
+	var candidatos := ["Peito", "Coluna2", "Quadril", "Clavicula.L", "Clavicula.R", "BracoTorcao.L", "BracoTorcao.R",
+		"AntebracoTorcao.L", "AntebracoTorcao.R", "Coxa.L", "Coxa.R", "Canela.L", "Canela.R", "Pe.L", "Pe.R"]
+	var seg := {}
+	for n in candidatos:
+		var i := esq.find_bone(n)
+		var r := esq.get_bone_global_rest(i)
+		var filho := -1
+		for c in esq.get_bone_children(i):
+			filho = c
+			break
+		var a: Vector3 = esq.global_transform * r.origin
+		var b: Vector3 = esq.global_transform * (esq.get_bone_global_rest(filho).origin if filho >= 0 else r.origin + r.basis.y * 0.05)
+		seg[n] = [a, b]
+	for peca in arm.get_children():
+		var p3 := peca as Node3D
+		var c: Vector3 = p3.global_position
+		var melhor := ""
+		var dmin := 1e9
+		for n in seg:
+			var a: Vector3 = seg[n][0]
+			var b: Vector3 = seg[n][1]
+			var d := Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c)
+			if d < dmin:
+				dmin = d
+				melhor = n
+		if c.y < 0.2:
+			melhor = "Pe.L" if p3.global_position.x < global_position.x else "Pe.R"
+		var gt := p3.global_transform
+		arm.remove_child(p3)
+		_anexo(melhor).add_child(p3)
+		p3.global_transform = gt
+
+
+func _preparar_anim(a: Animation, nome: String) -> void:
+	_anims[nome] = a
+	var lista := []
+	for t in a.get_track_count():
+		var osso := esq.find_bone(str(a.track_get_path(t).get_concatenated_subnames()))
+		if osso < 0 or esq.get_bone_name(osso) == "Raiz":
+			continue          # sem root motion: o jogo move o lutador
+		lista.append([osso, a.track_get_type(t), t])
+	_faixas[nome] = lista
+
+
+## Mistura de ações: [[nome, tempo, peso], ...]. Devolve {osso: [pos, rot, escala]}.
+func _amostrar(camadas: Array) -> Dictionary:
+	var out := {}
+	var acum := {}
+	for c in camadas:
+		var w: float = c[2]
+		if w <= 0.001:
+			continue
+		var a: Animation = _anims[c[0]]
+		var t: float = clampf(c[1], 0.0, a.length)
+		var pose := {}
+		for f in _faixas[c[0]]:
+			var o: int = f[0]
+			if not pose.has(o):
+				pose[o] = [esq.get_bone_rest(o).origin, esq.get_bone_rest(o).basis.get_rotation_quaternion(), Vector3.ONE]
+			match f[1]:
+				Animation.TYPE_POSITION_3D: pose[o][0] = a.position_track_interpolate(f[2], t)
+				Animation.TYPE_ROTATION_3D: pose[o][1] = a.rotation_track_interpolate(f[2], t)
+				Animation.TYPE_SCALE_3D: pose[o][2] = a.scale_track_interpolate(f[2], t)
+		for o in pose:
+			if not out.has(o):
+				out[o] = pose[o]
+				acum[o] = w
+			else:
+				var k: float = w / (acum[o] + w)
+				out[o] = [out[o][0].lerp(pose[o][0], k), (out[o][1] as Quaternion).slerp(pose[o][1], k), out[o][2].lerp(pose[o][2], k)]
+				acum[o] += w
+	return out
+
+
+func _aplicar_pose(camadas: Array, rosto := []) -> void:
+	var p := _amostrar(camadas)
+	if not rosto.is_empty():
+		var r := _amostrar(rosto)
+		for o in _ossos_rosto:
+			if r.has(o):
+				p[o] = r[o]
+	for o in p:
+		esq.set_bone_pose_position(o, p[o][0])
+		esq.set_bone_pose_rotation(o, p[o][1])
+		esq.set_bone_pose_scale(o, p[o][2])
+
+
+func _dur(nome: String) -> float:
+	return (_anims[nome] as Animation).length
+
+
+# ---------------------------------------------------------------- animação pelo esqueleto
 
 func animar(dt: float) -> void:
 	var l := lutador
 	var t := l.acao_t
-	var corpo_rx := 0.0
-	var corpo_y := 0.0
-	var corpo_rz := 0.0
-	# pose de guarda: espada à frente, inclinada
-	# convenção: braço 0 = para baixo, +90 = à frente; lâmina (braço+espada) 0 = para cima, -90 = à frente
-	var b_rot := Vector3(15, 0, 0)
-	var esp_rot := Vector3(-65, 0, 0)
+	var mov := clampf(l.velocidade_vis, 0.0, 1.0)
 	var g := 0.0
-	var mov := l.velocidade_vis
-	corpo_y = absf(sin(tempo * 9.0)) * 0.05 * mov
-	corpo_rx = -8.0 * mov
+	# locomoção: guarda parada ↔ corrida em guarda (fase contínua)
+	var loco := [["Guarda", fmod(tempo, _dur("Guarda")), 1.0 - mov],
+		["Corrida_Guarda", fmod(tempo * 1.1, _dur("Corrida_Guarda")), mov]]
+	var golpe := []          # [nome, tempo]
+	var expr := "Expr_Neutra"
 	match l.acao:
 		"espada":
-			var k := prog(t, 0.0, 0.14)
-			var k2 := prog(t, 0.14, 0.3)
-			b_rot = Vector3(15 + 135 * k - 110 * k2, -25 * k + 50 * k2, 0)
-			esp_rot = Vector3(-65 - 55 * k - 50 * k2, 0, 0)
-			corpo_rz = 0.0
-		"investida":
-			b_rot = Vector3(80, 0, 0)         # espada apontada à frente
-			esp_rot = Vector3(-175, 0, 0)
-			corpo_rx = -18.0
-			if l.fase == "recuperando":
-				var h := l.kit.h1
-				var k := prog(t - float(l.dados.get("t0", 0.0)), 0.0, h.recuperacao)
-				b_rot = Vector3(50 - 35 * k, 0, 0)     # espada cravada no chão à frente, recolhendo
-				esp_rot = Vector3(-200 + 135 * k, 0, 0)
-				corpo_rx = -25.0 * (1.0 - k)
+			golpe = ["Golpe_Espada", t]
+			expr = "Expr_Combate"
 		"cabo":
-			var k := prog(t, 0.0, 0.1)
-			var k2 := prog(t, 0.1, 0.25)
-			b_rot = Vector3(40 + 45 * k2, 0, 0)
-			esp_rot = Vector3(-65 + 75 * k, 0, 0)  # gira a espada: cabo à frente
+			golpe = ["Golpe_Cabo", t]
+			expr = "Expr_Combate"
+		"investida":
+			expr = "Expr_Combate"
+			if l.fase == "recuperando":
+				var k := prog(t - float(l.dados.get("t0", 0.0)), 0.0, l.kit.h1.recuperacao)
+				golpe = ["Investida_Recupera", k * _dur("Investida_Recupera")]
+			else:
+				golpe = ["Investida_Pose", 0.0]
 		"esquiva":
 			var dd: Vector3 = l.dados.get("dir", l.direita())
-			corpo_rz = -18.0 * signf(dd.dot(l.direita()))
-			corpo_y = sin(prog(t, 0.0, 0.28) * PI) * 0.4
+			golpe = ["Esquiva_Direita" if dd.dot(l.direita()) >= 0.0 else "Esquiva_Esquerda", t]
 		"ultimate":
 			var h := l.kit.h4
 			if l.fase == "preparo":
 				g = prog(t, 0.0, h.preparo)
-				b_rot = Vector3(15 + 155 * g, -20 * g, 0)   # espada erguida atrás da cabeça
-				esp_rot = Vector3(-65 - 45 * g, 0, 0)
-				corpo_rx = 10.0 * g
+				golpe = ["Ultimate_Carga", g * _dur("Ultimate_Carga")]
+				expr = "Expr_Esforco"
 			else:
-				var k := prog(t - float(l.dados.get("t0", 0.0)), 0.0, 0.15)
-				b_rot = Vector3(170 - 140 * k, -20 + 20 * k, 0)
-				esp_rot = Vector3(-110 - 70 * k, 0, 0)
-				g = 1.0 - k
-				corpo_rx = -15.0 * k
+				var tt := t - float(l.dados.get("t0", 0.0))
+				golpe = ["Ultimate_Golpe", tt]
+				g = 1.0 - prog(tt, 0.0, 0.15)
+				expr = "Expr_Combate"
 	if l.atordoado_t > 0.0:
-		corpo_rz = sin(tempo * 12.0) * 6.0
-		b_rot = Vector3(5, 0, 0)
-		esp_rot = Vector3(-145, 0, 0)
+		golpe = ["Atordoado", fmod(tempo, _dur("Atordoado"))]
+		expr = "Expr_Impacto"
 	if l.morto:
-		corpo_rx = suave(corpo.rotation_degrees.x, 80.0, 1.0)
-	var vel := 18.0 * dt
-	corpo.rotation_degrees = corpo.rotation_degrees.lerp(Vector3(corpo_rx, 0, corpo_rz), minf(1.0, vel))
-	corpo.position.y = lerpf(corpo.position.y, corpo_y, minf(1.0, vel))
-	braco_espada.rotation_degrees = braco_espada.rotation_degrees.lerp(b_rot, minf(1.0, 22.0 * dt))
-	espada.rotation_degrees = espada.rotation_degrees.lerp(esp_rot, minf(1.0, 22.0 * dt))
+		_t_morte += dt
+		golpe = ["Morte", _t_morte]
+		expr = "Expr_Impacto"
+	else:
+		_t_morte = 0.0
+	# entra rápido no golpe e solta suave de volta à guarda
+	if not golpe.is_empty():
+		_peso_acao = minf(1.0, _peso_acao + dt / 0.05)
+		_ultima_acao = golpe
+	else:
+		_peso_acao = maxf(0.0, _peso_acao - dt / 0.15)
+	var camadas := loco.duplicate()
+	if _peso_acao > 0.0 and not _ultima_acao.is_empty():
+		for c in camadas:
+			c[2] *= 1.0 - _peso_acao
+		camadas.append([_ultima_acao[0], _ultima_acao[1], _peso_acao])
+	# reação a dano por cima de tudo
+	if l.hit_t > 0.0 and not l.morto:
+		var k := clampf(l.hit_t / 0.15, 0.0, 1.0)
+		camadas.append(["Dano", (1.0 - k) * _dur("Dano"), k * 1.5])
+		expr = "Expr_Impacto"
+	# rosto: expressão + piscar de vez em quando
+	var rosto := [[expr, 0.0, 1.0]]
+	_piscar_em -= dt
+	if _piscar_em < 0.2 and expr != "Expr_Impacto":
+		rosto = [["Piscar", (0.2 - maxf(_piscar_em, 0.0)) / 0.2 * _dur("Piscar"), 1.0]]
+	if _piscar_em < 0.0:
+		_piscar_em = randf_range(2.5, 5.0)
+	_aplicar_pose(camadas, rosto)
 	(brilho.material_override as StandardMaterial3D).albedo_color.a = 0.55 * g * (0.8 + 0.2 * sin(tempo * 30.0))
 	# abas: balançam com o movimento (cadeia de ossos)
 	var balanco := -mov * 0.5 + sin(tempo * 7.0) * 0.08 * (0.3 + mov)
