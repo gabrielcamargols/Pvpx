@@ -63,7 +63,7 @@ func configurar(p: Partida) -> void:
 	_esfera.radius = RAIO
 	_esfera_fina.radius = 0.14
 	camera = Camera3D.new()
-	camera.fov = 68.0
+	camera.fov = Jogo.fov
 	camera.near = 0.08
 	camera.current = true
 	add_child(camera)

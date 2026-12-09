@@ -325,6 +325,10 @@ func duelo(dist: float) -> Array:
 
 
 func _rodar() -> void:
+	if OS.has_environment("SO_PC"):   # atalho para depurar só o PC
+		await teste_pc(OS.get_environment("SO_PC"))
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_MIRA"):   # atalho para depurar só a mira
 		await teste_mira()
 		get_tree().quit()
@@ -848,6 +852,11 @@ func _rodar() -> void:
 	partida = null
 	await frames(2)
 
+	print("== Teclado e mouse (PC) ==")
+	for k in Jogo.ORDEM:
+		await teste_pc(k)
+	await teste_toque_ignora_teclado()
+
 	print("== Partidas completas bot x bot ==")
 	var completas := 0
 	var lista := []
@@ -880,6 +889,249 @@ func _rodar() -> void:
 		f.store_line(s)
 	f.close()
 	get_tree().quit(0 if passou == total else 1)
+
+
+# ------------------------------------------------------------------ PC (teclado e mouse)
+
+func tecla(fisica: Key, apertada: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = fisica
+	e.pressed = apertada
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func botao_mouse(b: MouseButton, apertado: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b
+	e.pressed = apertado
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func mover_mouse(rel: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.relative = rel
+	e.screen_relative = rel
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## Aperta e solta uma tecla (ou botão do mouse) e espera o golpe sair.
+func usar(t: Variant, q := 4) -> void:
+	if t is int and t < 10:
+		botao_mouse(t, true)
+		await frames(2)
+		botao_mouse(t, false)
+	else:
+		tecla(t, true)
+		await frames(2)
+		tecla(t, false)
+	await frames(q)
+
+
+func zerar_recargas(l: Lutador) -> void:
+	for i in l.cd.size():
+		l.cd[i] = 0.0
+	l.cd_fortificar = 0.0
+
+
+func andar_com(teclas: Array, quadros: int, l: Lutador) -> Vector3:
+	var p0 := l.global_position
+	for t in teclas:
+		tecla(t, true)
+	await frames(quadros)
+	for t in teclas:
+		tecla(t, false)
+	await frames(2)
+	return l.global_position - p0
+
+
+func teste_pc(k: String) -> void:
+	if partida:
+		partida.queue_free()
+		await frames(1)
+	partida = Partida.new()
+	get_tree().root.add_child(partida)
+	# modo local: com câmera de verdade (a mira sai do centro dela)
+	partida.iniciar({"modo": "local", "kits": [k, "golem" if k != "golem" else "pantera"], "local_idx": 0, "bots": [false, false]})
+	await frames(3)
+	var camada := CanvasLayer.new()
+	partida.add_child(camada)
+	var hud := ControlesPC.new()
+	hud.partida = partida
+	hud.forcar_captura = true
+	camada.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	partida.controles = hud
+	var lg := duelo(14.0)
+	var eu: Lutador = lg[0]
+	await frames(25)
+	var n := k.to_upper()
+	ok("%s PC: sem controles de toque e mouse sem emular dedo" % n, get_tree().root.find_children("*", "ControlesToque", true, false).is_empty() and not Input.emulate_touch_from_mouse)
+	# movimento relativo à câmera, nas quatro direções e na diagonal
+	var yc := partida.cam_yaw
+	var frente := Vector3(-sin(yc), 0, -cos(yc))
+	var direita := Vector3(cos(yc), 0, -sin(yc))
+	var dW: Vector3 = await andar_com([KEY_W], 20, eu)
+	var dD: Vector3 = await andar_com([KEY_D], 20, eu)
+	var dS: Vector3 = await andar_com([KEY_S], 20, eu)
+	var dA: Vector3 = await andar_com([KEY_A], 20, eu)
+	var ang := func(d: Vector3, alvo: Vector3) -> float: return rad_to_deg(Vector2(d.x, d.z).angle_to(Vector2(alvo.x, alvo.z)))
+	ok("%s PC: WASD anda para frente, direita, trás e esquerda da câmera" % n,
+		absf(ang.call(dW, frente)) < 12 and absf(ang.call(dD, direita)) < 12 and absf(ang.call(dS, -frente)) < 12 and absf(ang.call(dA, -direita)) < 12 and dW.length() > 0.5,
+		"desvios %.0f° %.0f° %.0f° %.0f°" % [ang.call(dW, frente), ang.call(dD, direita), ang.call(dS, -frente), ang.call(dA, -direita)])
+	por(eu, Vector3(-7, 0.05, 0), -PI * 0.5)
+	await frames(3)
+	var dWD: Vector3 = await andar_com([KEY_W, KEY_D], 20, eu)
+	ok("%s PC: diagonal não é mais rápida (normalizada) e vai a 45°" % n,
+		absf(Vector2(dWD.x, dWD.z).length() / Vector2(dW.x, dW.z).length() - 1.0) < 0.12 and absf(ang.call(dWD, (frente + direita).normalized())) < 12,
+		"diagonal/reto = %.2f" % (Vector2(dWD.x, dWD.z).length() / Vector2(dW.x, dW.z).length()))
+	# câmera pelo mouse: 360° na horizontal, vertical com limites, sensibilidade e inversão
+	var y0 := partida.cam_yaw
+	mover_mouse(Vector2(100, 0))
+	await frames(1)
+	var giro := rad_to_deg(angle_difference(y0, partida.cam_yaw))
+	ok("%s PC: mouse gira a câmera (100 px = %.0f°, para a direita)" % [n, -giro], absf(-giro - 100.0 * ControlesPC.GRAUS_POR_PIXEL * Jogo.sens_h) < 0.5)
+	for i in 36:
+		mover_mouse(Vector2(100, 0))
+	await frames(1)
+	ok("%s PC: volta completa de 360° sem trava" % n, absf(angle_difference(y0, partida.cam_yaw) - deg_to_rad(giro)) < 0.02 or absf(rad_to_deg(angle_difference(y0, partida.cam_yaw)) - giro) < 1.0)
+	for i in 30:
+		mover_mouse(Vector2(0, 100))
+	await frames(1)
+	var p_baixo := partida.cam_pitch
+	for i in 60:
+		mover_mouse(Vector2(0, -100))
+	await frames(1)
+	ok("%s PC: vertical limitada (%.0f° a %.0f°)" % [n, p_baixo, partida.cam_pitch], p_baixo == Partida.PITCH_MIN and partida.cam_pitch == Partida.PITCH_MAX)
+	partida.cam_pitch = -14.0
+	Jogo.inverter_y = true
+	mover_mouse(Vector2(0, 50))
+	var p_inv := partida.cam_pitch
+	Jogo.inverter_y = false
+	Jogo.sens_h = 2.0
+	var y1 := partida.cam_yaw
+	mover_mouse(Vector2(50, 0))
+	var g2 := -rad_to_deg(angle_difference(y1, partida.cam_yaw))
+	Jogo.sens_h = 1.0
+	ok("%s PC: inverter eixo e sensibilidade horizontal valem" % n, p_inv > -14.0 and absf(g2 - 10.0) < 0.5, "pitch %.1f, giro %.1f°" % [p_inv, g2])
+	partida.cam_pitch = -14.0
+	partida.cam_yaw = -PI * 0.5
+	await frames(3)
+	# cada tecla aciona a habilidade do personagem; recarga impede repetir
+	var teclas := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, KEY_Q, KEY_SHIFT, KEY_R]
+	var nomes := ["Botão esq.", "Botão dir.", "Q", "Shift", "R"]
+	var saiu := []
+	for i in 5:
+		por(eu, Vector3(-4.0, 0.05, 0), -PI * 0.5)
+		por(partida.lutadores[1], Vector3(4.0, 0.05, 0), PI * 0.5)
+		zerar_recargas(eu)
+		eu.acao = ""
+		eu.atordoado_t = 0.0
+		await frames(40)
+		zerar_recargas(eu)
+		var a0 := n_acoes(eu)
+		await usar(teclas[i])
+		if i == 4 and k == "arqueiro":
+			ok("ARQUEIRO PC: R entra na mira da Chuva sem disparar", hud.mirando_chuva and n_acoes(eu) == a0)
+			await usar(MOUSE_BUTTON_LEFT)   # botão esquerdo confirma
+		if n_acoes(eu) > a0 and eu.cd[i] > 0.0:
+			saiu.append(nomes[i])
+		await frames(60)
+	ok("%s PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades" % n, saiu.size() == 5, "saíram: %s" % ", ".join(saiu))
+	# recarga: apertar de novo antes de recarregar não repete
+	por(eu, Vector3(-4.0, 0.05, 0), -PI * 0.5)
+	zerar_recargas(eu)
+	eu.acao = ""
+	await frames(30)
+	await usar(KEY_Q, 40)
+	var a1 := n_acoes(eu)
+	var cdq: float = eu.cd[2]
+	await usar(KEY_Q, 4)
+	ok("%s PC: habilidade em recarga não repete e a HUD marca a recusa" % n, n_acoes(eu) == a1 and cdq > 0.0 and hud._negado[2] > 0.0)
+	# andar e atacar ao mesmo tempo; o golpe sai na direção da mira, não do movimento
+	por(eu, Vector3(-4.0, 0.05, 0), -PI * 0.5)
+	zerar_recargas(eu)
+	eu.acao = ""
+	await frames(20)
+	var a2 := n_acoes(eu)
+	tecla(KEY_D, true)
+	await frames(12)
+	var pm := eu.global_position
+	botao_mouse(MOUSE_BUTTON_LEFT, true)
+	await frames(2)
+	var yaw_golpe := eu.entrada.yaw_mira
+	botao_mouse(MOUSE_BUTTON_LEFT, false)
+	await frames(10)
+	tecla(KEY_D, false)
+	await frames(5)
+	ok("%s PC: anda de lado e ataca junto; ataque segue a mira" % n, n_acoes(eu) > a2 and eu.global_position.distance_to(pm) > 0.2 and absf(rad_to_deg(angle_difference(yaw_golpe, partida.yaw_da_mira()))) < 3.0 and absf(rad_to_deg(angle_difference(yaw_golpe, partida.cam_yaw))) < 15.0,
+		"mira %.0f°, câmera %.0f°" % [rad_to_deg(yaw_golpe), rad_to_deg(partida.cam_yaw)])
+	if k == "golem":
+		zerar_recargas(eu)
+		eu.acao = ""
+		await frames(30)
+		var a3 := n_acoes(eu)
+		await usar(KEY_F, 2)
+		var modo := hud.modo_elemento
+		await usar(MOUSE_BUTTON_RIGHT, 6)
+		ok("GOLEM PC: F e depois Botão dir. fortifica a Terra (sem usar a habilidade)", modo and eu.elemento == 1 and n_acoes(eu) == a3, "elemento %d" % eu.elemento)
+	# remapeamento: a especial passa para G; Q para de funcionar
+	Teclas.definir("habilidade_especial", Teclas.de_texto("k:%d" % KEY_G))
+	por(eu, Vector3(-4.0, 0.05, 0), -PI * 0.5)
+	zerar_recargas(eu)
+	eu.acao = ""
+	await frames(30)
+	var a4 := n_acoes(eu)
+	await usar(KEY_Q, 20)
+	var com_q := n_acoes(eu) - a4
+	await usar(KEY_G, 20)
+	Teclas.restaurar()
+	ok("%s PC: tecla personalizada assume a habilidade" % n, com_q == 0 and n_acoes(eu) > a4 and Teclas.rotulo("habilidade_especial") == "Q")
+	# menu aberto: cursor solto, nada anda nem ataca; Esc pede a pausa
+	hud.menu_aberto = true
+	zerar_recargas(eu)
+	eu.acao = ""
+	await frames(10)
+	var a5 := n_acoes(eu)
+	var pmenu := eu.global_position
+	var ycm := partida.cam_yaw
+	tecla(KEY_W, true)
+	await usar(MOUSE_BUTTON_LEFT, 10)
+	mover_mouse(Vector2(200, 0))
+	tecla(KEY_W, false)
+	await frames(3)
+	ok("%s PC: com menu aberto o teclado e o mouse não mexem na luta" % n, n_acoes(eu) == a5 and eu.global_position.distance_to(pmenu) < 0.05 and partida.cam_yaw == ycm)
+	hud.menu_aberto = false
+	await frames(2)
+	var pediu := [false]
+	hud.sair_pedido.connect(func(): pediu[0] = true)
+	await usar(KEY_ESCAPE, 2)
+	ok("%s PC: Esc abre a pausa" % n, pediu[0])
+	partida.controles = null
+	partida.queue_free()
+	partida = null
+	await frames(2)
+
+
+## Modo toque: o teclado e o mouse (como mouse) não comandam o personagem — um modo por vez.
+func teste_toque_ignora_teclado() -> void:
+	var hud := await partida_com_hud("pantera", "golem")
+	var lg := duelo(14.0)
+	var eu: Lutador = lg[0]
+	await frames(20)
+	var a0 := n_acoes(eu)
+	var p0 := eu.global_position
+	tecla(KEY_W, true)
+	await usar(KEY_Q, 20)
+	tecla(KEY_W, false)
+	await frames(3)
+	ok("modo toque: teclado não move nem ataca (sem conflito entre os modos)", n_acoes(eu) == a0 and eu.global_position.distance_to(p0) < 0.05)
+	partida.controles = null
+	partida.queue_free()
+	partida = null
+	await frames(2)
 
 
 func _faixa_livre() -> bool:

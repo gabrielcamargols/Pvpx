@@ -18,8 +18,24 @@ var pronto_revanche := [false, false]
 
 # configurações (engrenagem do menu), salvas no aparelho
 var dificuldade := 0.6          # 0.35 fácil · 0.6 normal · 0.85 difícil (bot do treino)
-var sensibilidade := 1.0        # multiplicador do arrasto da câmera
+var sensibilidade := 1.0        # multiplicador do arrasto da câmera (toque)
+var modo_controle := "auto"     # "auto" (detecta o aparelho) · "pc" (teclado e mouse) · "toque"
+var sens_h := 1.0               # mouse: multiplicador horizontal / vertical
+var sens_v := 1.0
+var inverter_y := false
+var fov := 68.0                 # campo de visão da câmera (graus, vertical)
+var escala_hud := 1.0           # HUD do PC
+var fps_max := 0                # 0 = sem limite
+var vsync := true
+var modo_janela := "janela"     # "janela" · "sem_bordas" · "tela_cheia" (só no app de PC)
+var resolucao := Vector2i(1280, 720)
+var _video_salvo := false       # a janela só muda se o jogador escolheu algo nas configurações
+var _toque_detectado := false
 const ARQ_CONFIG := "user://config.cfg"
+const RESOLUCOES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+const FPS_OPCOES := [30, 60, 120, 144, 240, 0]
+
+signal modo_controle_mudou
 
 
 func carregar_config() -> void:
@@ -27,13 +43,116 @@ func carregar_config() -> void:
 	if c.load(ARQ_CONFIG) == OK:
 		dificuldade = float(c.get_value("jogo", "dificuldade", dificuldade))
 		sensibilidade = clampf(float(c.get_value("jogo", "sensibilidade", sensibilidade)), 0.5, 2.0)
+		modo_controle = str(c.get_value("controles", "modo", modo_controle))
+		sens_h = clampf(float(c.get_value("controles", "sens_h", sens_h)), 0.1, 4.0)
+		sens_v = clampf(float(c.get_value("controles", "sens_v", sens_v)), 0.1, 4.0)
+		inverter_y = bool(c.get_value("controles", "inverter_y", inverter_y))
+		fov = clampf(float(c.get_value("video", "fov", fov)), 55.0, 95.0)
+		escala_hud = clampf(float(c.get_value("video", "escala_hud", escala_hud)), 0.7, 1.4)
+		fps_max = int(c.get_value("video", "fps_max", fps_max))
+		vsync = bool(c.get_value("video", "vsync", vsync))
+		_video_salvo = c.has_section_key("video", "modo_janela")
+		modo_janela = str(c.get_value("video", "modo_janela", modo_janela))
+		resolucao = c.get_value("video", "resolucao", resolucao)
+		Teclas.carregar(c)
 
 
 func salvar_config() -> void:
 	var c := ConfigFile.new()
 	c.set_value("jogo", "dificuldade", dificuldade)
 	c.set_value("jogo", "sensibilidade", sensibilidade)
-	c.save(ARQ_CONFIG)
+	c.set_value("controles", "modo", modo_controle)
+	c.set_value("controles", "sens_h", sens_h)
+	c.set_value("controles", "sens_v", sens_v)
+	c.set_value("controles", "inverter_y", inverter_y)
+	c.set_value("video", "fov", fov)
+	c.set_value("video", "escala_hud", escala_hud)
+	c.set_value("video", "fps_max", fps_max)
+	c.set_value("video", "vsync", vsync)
+	if _video_salvo:
+		c.set_value("video", "modo_janela", modo_janela)
+		c.set_value("video", "resolucao", resolucao)
+	Teclas.salvar(c)
+	if not args.has("sem_salvar"):
+		c.save(ARQ_CONFIG)
+
+
+# ------------------------------------------------------------------ plataforma e controles
+
+## true = teclado e mouse; false = toque e joystick virtual.
+func controle_pc() -> bool:
+	var m: String = args.get("controle", modo_controle)
+	if m == "pc":
+		return true
+	if m == "toque":
+		return false
+	return not _toque_detectado
+
+
+## Celular/tablet: app Android/iOS, ou navegador de aparelho de toque (sistema móvel ou ponteiro
+## principal grosso, sem mouse). Um notebook com tela de toque continua sendo PC (tem ponteiro fino).
+func _detectar_toque() -> bool:
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		return true
+	if OS.has_feature("web"):
+		if OS.has_feature("web_android") or OS.has_feature("web_ios"):
+			return true
+		var r = JavaScriptBridge.eval("""(function () {
+			var mm = window.matchMedia ? function (q) { return window.matchMedia(q).matches; } : function () { return false; };
+			var ua = navigator.userAgent || '';
+			var movel = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+			var grosso = mm('(pointer: coarse)') && !mm('(any-pointer: fine)');
+			return movel || grosso;
+		})()""", true)
+		return r == true
+	return false
+
+
+func definir_modo_controle(m: String) -> void:
+	modo_controle = m
+	salvar_config()
+	aplicar_modo_entrada()
+	modo_controle_mudou.emit()
+
+
+## No PC o mouse é mouse (o toque não é emulado); no modo toque, o mouse vira dedo (testes no PC).
+func aplicar_modo_entrada() -> void:
+	Input.emulate_touch_from_mouse = not controle_pc()
+	if not controle_pc():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func aplicar_video() -> void:
+	Engine.max_fps = fps_max
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	if not _video_salvo:
+		return
+	var tela := DisplayServer.window_get_current_screen()
+	match modo_janela:
+		"tela_cheia":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		"sem_bordas":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			DisplayServer.window_set_position(DisplayServer.screen_get_position(tela))
+			DisplayServer.window_set_size(DisplayServer.screen_get_size(tela))
+		_:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			var t := Vector2i(mini(resolucao.x, DisplayServer.screen_get_size(tela).x), mini(resolucao.y, DisplayServer.screen_get_size(tela).y))
+			DisplayServer.window_set_size(t)
+			DisplayServer.window_set_position(DisplayServer.screen_get_position(tela) + (DisplayServer.screen_get_size(tela) - t) / 2)
+
+
+func definir_video(janela: String, res: Vector2i) -> void:
+	modo_janela = janela
+	resolucao = res
+	_video_salvo = true
+	salvar_config()
+	aplicar_video()
 
 
 func _ready() -> void:
@@ -50,6 +169,9 @@ func _ready() -> void:
 			for par in String(busca).trim_prefix("?").split("&", false):
 				var kv := par.split("=", true, 1)
 				args[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else "1"
+	_toque_detectado = _detectar_toque()
+	aplicar_modo_entrada()
+	aplicar_video()
 	multiplayer.peer_connected.connect(_peer_entrou)
 	multiplayer.peer_disconnected.connect(_peer_saiu)
 	multiplayer.connected_to_server.connect(func(): conexao_mudou.emit("Conectado! Escolha seu personagem."))

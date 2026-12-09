@@ -74,7 +74,7 @@ OK    revanche reinicia vida, posições e recargas
 OK    mira: o ponto mirado fica exatamente no centro da tela  0.0 px do centro
 OK    Arqueiro: tiro andando de lado segue a mira, não o movimento  flecha 0.0° da mira; movimento a 87° dela
 OK    Arqueiro: a flecha passa pelo ponto sob a mira  0.05 m de lado
-OK    Arqueiro: Disparo Triplo andando de lado sai na direção da mira  3 flechas, desvio máx 2.2° (dispersão 4°)
+OK    Arqueiro: Disparo Triplo andando de lado sai na direção da mira  3 flechas, desvio máx 3.7° (dispersão 4°)
 OK    Arqueiro: golpe de adaga vira para a mira  0.0° da mira
 OK    Arqueiro: Chuva cai exatamente no círculo mostrado antes de confirmar  centro a 0.00 m, raio 3.3/3.3
 OK    mira: alinhada ao centro com a câmera aproximada perto do muro  câmera a 3.5 m, 0.0 px do centro
@@ -95,14 +95,56 @@ OK    fim de partida esconde a HUD
 OK    toque na tela de resultado não dispara golpes  
 OK    revanche: HUD volta visível com recargas zeradas  
 OK    revanche: controles respondem de novo  
+OK    PANTERA PC: sem controles de toque e mouse sem emular dedo  
+OK    PANTERA PC: WASD anda para frente, direita, trás e esquerda da câmera  desvios -0° 9° 9° 9°
+OK    PANTERA PC: diagonal não é mais rápida (normalizada) e vai a 45°  diagonal/reto = 1.07
+OK    PANTERA PC: mouse gira a câmera (100 px = 10°, para a direita)  
+OK    PANTERA PC: volta completa de 360° sem trava  
+OK    PANTERA PC: vertical limitada (-60° a 25°)  
+OK    PANTERA PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    PANTERA PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
+OK    PANTERA PC: habilidade em recarga não repete e a HUD marca a recusa  
+OK    PANTERA PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, câmera -90°
+OK    PANTERA PC: tecla personalizada assume a habilidade  
+OK    PANTERA PC: com menu aberto o teclado e o mouse não mexem na luta  
+OK    PANTERA PC: Esc abre a pausa  
+OK    GOLEM PC: sem controles de toque e mouse sem emular dedo  
+OK    GOLEM PC: WASD anda para frente, direita, trás e esquerda da câmera  desvios -0° 5° 5° 5°
+OK    GOLEM PC: diagonal não é mais rápida (normalizada) e vai a 45°  diagonal/reto = 1.05
+OK    GOLEM PC: mouse gira a câmera (100 px = 10°, para a direita)  
+OK    GOLEM PC: volta completa de 360° sem trava  
+OK    GOLEM PC: vertical limitada (-60° a 25°)  
+OK    GOLEM PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    GOLEM PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
+OK    GOLEM PC: habilidade em recarga não repete e a HUD marca a recusa  
+OK    GOLEM PC: anda de lado e ataca junto; ataque segue a mira  mira -93°, câmera -90°
+OK    GOLEM PC: F e depois Botão dir. fortifica a Terra (sem usar a habilidade)  elemento 1
+OK    GOLEM PC: tecla personalizada assume a habilidade  
+OK    GOLEM PC: com menu aberto o teclado e o mouse não mexem na luta  
+OK    GOLEM PC: Esc abre a pausa  
+OK    ARQUEIRO PC: sem controles de toque e mouse sem emular dedo  
+OK    ARQUEIRO PC: WASD anda para frente, direita, trás e esquerda da câmera  desvios -0° 11° 11° 11°
+OK    ARQUEIRO PC: diagonal não é mais rápida (normalizada) e vai a 45°  diagonal/reto = 1.08
+OK    ARQUEIRO PC: mouse gira a câmera (100 px = 10°, para a direita)  
+OK    ARQUEIRO PC: volta completa de 360° sem trava  
+OK    ARQUEIRO PC: vertical limitada (-60° a 25°)  
+OK    ARQUEIRO PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    ARQUEIRO PC: R entra na mira da Chuva sem disparar  
+OK    ARQUEIRO PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
+OK    ARQUEIRO PC: habilidade em recarga não repete e a HUD marca a recusa  
+OK    ARQUEIRO PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, câmera -90°
+OK    ARQUEIRO PC: tecla personalizada assume a habilidade  
+OK    ARQUEIRO PC: com menu aberto o teclado e o mouse não mexem na luta  
+OK    ARQUEIRO PC: Esc abre a pausa  
+OK    modo toque: teclado não move nem ataca (sem conflito entre os modos)  
 OK    partidas bot x bot terminam com vencedor  9/9
-RESULTADO: 98/98
+RESULTADO: 140/140
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
 pantera x arqueiro: venceu arqueiro em 13s
 golem x pantera: venceu pantera em 16s
 golem x golem: venceu golem em 34s
 golem x arqueiro: venceu golem em 9s
-arqueiro x pantera: venceu arqueiro em 16s
+arqueiro x pantera: venceu arqueiro em 15s
 arqueiro x golem: venceu golem em 11s
 arqueiro x arqueiro: venceu arqueiro em 17s

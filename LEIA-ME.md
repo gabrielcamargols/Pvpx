@@ -6,7 +6,9 @@ Arena 1v1 em terceira pessoa para celular. Três personagens: Pantera Cinza, Gol
 
 **https://gabrielcamargols.github.io/Pvpx/**
 
-Funciona no celular e no PC (no PC, o mouse faz as vezes do dedo; também dá para usar WASD, Espaço e 1–4).
+Funciona no celular e no PC. O jogo detecta o aparelho: no computador abre com teclado e mouse e a HUD
+do PC; no celular e no tablet, com o joystick virtual e os botões de toque. Dá para trocar em
+Configurações → Jogo → Controles.
 No navegador existe só o modo Treino: o jogo em rede usa ENet (UDP), que navegadores não suportam.
 A versão web usa o renderizador Compatibility (WebGL 2), mais simples que o Mobile do app.
 
@@ -19,8 +21,8 @@ e envie o conteúdo da pasta para a branch `gh-pages` (com um arquivo vazio `.no
 2. No Gerenciador de Projetos: **Importar** → escolha `PvPx/Jogo/project.godot`.
 3. Aperte **F5** (ou o botão ▶). Na primeira abertura o Godot importa os arquivos; isso leva alguns segundos.
 
-No PC, o mouse funciona como toque (arrastar = câmera, clicar = botões). Também dá para usar o teclado
-para testar: **WASD** move, **Espaço** = ataque, **1–4** = ações, **Q** = botão de elemento do Golem.
+No PC o jogo abre com teclado e mouse (veja abaixo). Para testar os controles de toque no PC, escolha
+**Toque** em Configurações → Jogo → Controles: aí o mouse volta a fazer as vezes do dedo.
 
 ## Identidade visual e telas
 
@@ -75,6 +77,49 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
   com `&toque=1` o roteiro só posiciona o Arqueiro e quem anda é você, e o console mostra
   `CAM ... yaw_toque ... yaw_cam ... dist ...` a cada 0,1 s)
 - no PC: `godot --path . -- --auto=camera --cenario=pilar`
+
+## Controles no PC (teclado e mouse)
+
+| Tecla | Pantera | Golem | Arqueiro |
+|---|---|---|---|
+| **W A S D** (ou setas) | anda (relativo à câmera; diagonal normalizada) | anda | anda |
+| **Mouse** | câmera e mira (360° na horizontal; vertical de −60° a 25°) | idem | idem |
+| **Botão esquerdo** (segurar repete) | Espada | Soco | Flecha |
+| **Botão direito** | Investida | Terra (agarrão) | Disparo Triplo |
+| **Q** | Cabo | Ar (giro em área) | Adaga |
+| **Shift** | Esquiva | Água (o Golem não esquiva) | Esquiva Longa |
+| **R** | Golpe Carregado | Fogo — Berserk | Chuva de Flechas: R mira, botão esquerdo (ou R) dispara, botão direito cancela |
+| **F** | — | Fortificar elemento: F e depois a tecla do elemento | — |
+| **Esc** | pausa (e volta da pausa) | | |
+
+A tecla E não é usada. Todas as teclas podem ser trocadas em Configurações → Teclas (clique e aperte a
+nova; se outra ação usava a mesma tecla, ela fica sem). O cursor fica preso durante a luta e solto nos
+menus. No navegador ele só pode ser preso a partir de um clique: a HUD mostra **Clique para jogar**
+e esse clique não ataca. Se o navegador soltar o cursor (Esc ou troca de aba), a pausa abre. No treino a
+pausa congela a luta de verdade.
+
+HUD do PC: placas de vida dos dois lutadores nos cantos de cima, tempo da luta no centro, mira menor e
+a barra de habilidades embaixo no centro (ícone, tecla, recarga com o tempo restante, aro âmbar da
+ultimate, gema do Golem), com a sua vida em número logo acima. Não há joystick, botões flutuantes nem
+áreas de toque. A escala acompanha a resolução (testada em 1280×720, 1920×1080, 2560×1440 e
+3840×2160) e pode ser ajustada em Configurações → Vídeo.
+
+Configurações (salvas em `user://config.cfg`):
+- **Jogo:** tela cheia, dificuldade do computador, modo de controle (Automático, Teclado e mouse, Toque).
+- **Controles:** sensibilidade horizontal e vertical do mouse, inverter eixo vertical (no toque,
+  sensibilidade da câmera) e campo de visão.
+- **Teclas:** remapeamento de todas as ações e Restaurar padrão.
+- **Vídeo:** modo da janela (janela, sem bordas, tela cheia), resolução, VSync, limite de FPS e escala da
+  HUD. No navegador, a janela e a resolução seguem o navegador (fica só o botão de tela cheia).
+
+Detecção do aparelho: app Android/iOS → toque. No navegador → toque se o sistema for móvel (Android,
+iPhone, iPad) ou se o ponteiro principal for o dedo sem mouse; notebook com tela de toque continua PC.
+Para testes: `?controle=pc` ou `?controle=toque` na URL (ou `--controle=` na linha de comando).
+
+Entrada: as ações ficam no InputMap (`project.godot`, seção `[input]`; nomes e remapeamento em
+`scripts/entrada/teclas.gd`). As duas HUDs herdam de `HudCombate` (`scripts/ui/hud_combate.gd`), que
+tem as ações internas (básico, 3 habilidades, ultimate, elemento do Golem, pausa), as recargas e a mira:
+o toque e o teclado/mouse só mudam a origem do comando. Só uma das duas existe por vez.
 
 ## Controles por toque
 
@@ -137,7 +182,11 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 98 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+São 140 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), teclado e mouse para cada personagem (sem controles de toque no PC, WASD
+nas quatro direções da câmera e na diagonal normalizada, giro do mouse de 360°, limites verticais,
+sensibilidade e inversão, as cinco habilidades pelas teclas, a Chuva com R e o botão esquerdo, a
+fortificação do Golem com F, recarga, andar e atacar juntos com o golpe na direção da mira, tecla
+personalizada, nada responde com menu aberto, Esc abre a pausa) e o modo toque ignorando o teclado, fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```
@@ -152,14 +201,17 @@ cenas/main.tscn            cena inicial (menus e partida)
 scripts/partida.gd         regras da partida, projéteis, efeitos, rede (host autoritativo)
 scripts/lutador.gd         movimento e todas as habilidades
 scripts/arena.gd           clareira octogonal (gerada em código a partir do concept)
-scripts/ui/controles_toque.gd   controles por toque e HUD
+scripts/ui/hud_combate.gd       base das HUDs: ações internas, recargas, mira, placas de vida
+scripts/ui/controles_toque.gd   HUD e controles do celular (joystick e botões)
+scripts/ui/controles_pc.gd      HUD e controles do PC (teclado e mouse, cursor preso)
+scripts/entrada/teclas.gd       ações do InputMap, nomes e remapeamento salvo
 scripts/ui/tema_ui.gd      cores, fontes, painéis chanfrados e Theme compartilhados
 scripts/ui/icones.gd       ícones das ações e da interface
 scripts/ui/retratos.gd     retratos dos personagens (renderizados dos modelos)
 scripts/ui/fundo_menu.gd   cena 3D do fundo do menu
 assets/ui/                 logo
 scripts/bot.gd             oponente do treino
-scripts/jogo.gd            autoload: kits, sala de rede, revanche
+scripts/jogo.gd            autoload: kits, sala de rede, revanche, configurações e detecção do aparelho
 dados/*.tres               valores editáveis de cada personagem
 personagens/*/             modelos (cena + script)
 docs/                      referências, critérios visuais, capturas
