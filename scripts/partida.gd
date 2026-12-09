@@ -138,10 +138,20 @@ func _criar_camera() -> void:
 	_mira_preview.add_child(centro_m)
 
 
+const PITCH_MIN := -60.0        # olhando de cima (graus)
+const PITCH_MAX := 25.0         # olhando de baixo
+
+
+## Arrasto do dedo (pixels da tela), com a sensibilidade do toque.
 func girar_camera(delta: Vector2) -> void:
 	var k: float = Jogo.sensibilidade
-	cam_yaw -= deg_to_rad(delta.x * 0.22 * k)
-	cam_pitch = clampf(cam_pitch - delta.y * 0.18 * k, -60.0, 25.0)
+	girar_camera_graus(delta.x * 0.22 * k, delta.y * 0.18 * k)
+
+
+## Giro em graus: + yaw = para a direita, + pitch = para baixo. Horizontal sem limite (360°).
+func girar_camera_graus(yaw_graus: float, pitch_graus: float) -> void:
+	cam_yaw = wrapf(cam_yaw - deg_to_rad(yaw_graus), -PI, PI)
+	cam_pitch = clampf(cam_pitch - pitch_graus, PITCH_MIN, PITCH_MAX)
 
 
 func _atualizar_camera(dt: float) -> void:

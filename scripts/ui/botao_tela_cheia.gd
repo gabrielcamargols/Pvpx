@@ -64,6 +64,7 @@ func _enter_tree() -> void:
 
 ## Coloca o botão centrado em `centro`, com lado `lado` (cada tela decide onde ele fica).
 func colocar(centro: Vector2, lado: float) -> void:
+	visible = true
 	_fixo = true
 	size = Vector2(lado, lado)
 	position = centro - size * 0.5
@@ -72,8 +73,17 @@ func colocar(centro: Vector2, lado: float) -> void:
 
 ## Volta ao canto superior direito (respeitando as margens seguras).
 func padrao() -> void:
+	visible = true
 	_fixo = false
 	_posicionar()
+
+
+## Some durante a luta no PC (cursor preso; a HUD do PC não tem botões flutuantes).
+func esconder() -> void:
+	visible = false
+	area = Rect2()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.pvpxBotaoTC = {x: 0, y: 0, w: 0, h: 0};", true)
 
 
 func _ready() -> void:
@@ -90,6 +100,8 @@ func _escala() -> float:
 
 
 func _posicionar() -> void:
+	if not visible:
+		return
 	if _fixo:
 		_atualizar_area()
 		return

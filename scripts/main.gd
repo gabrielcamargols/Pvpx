@@ -15,7 +15,7 @@ const DESCRICOES := {
 var ui: Control
 var tela: Control
 var partida: Partida
-var controles: ControlesToque
+var controles: HudCombate
 var escolha := ["pantera", "golem"]
 var _contexto := "treino"
 var _status: Label
@@ -27,6 +27,8 @@ func _ready() -> void:
 	var ret := Retratos.new()
 	ret.name = "Retratos"
 	add_child(ret)
+	process_mode = Node.PROCESS_MODE_ALWAYS   # menus funcionam com a luta pausada
+	Jogo.modo_controle_mudou.connect(_trocar_hud)
 	ui = Control.new()
 	ui.name = "UI"
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,7 +71,7 @@ func _ready() -> void:
 			_tela_selecao()
 		"config":
 			_tela_menu()
-			_abrir_config()
+			_abrir_config(int(a.get("aba", "0")))
 		"vitrine":
 			_vitrine(a.get("vista", "costas"))
 		"camera":
@@ -110,6 +112,7 @@ func _remover_fundo() -> void:
 
 
 func _limpar_tela() -> void:
+	_pausa_aberta = false
 	if tela:
 		tela.queue_free()
 		tela = null
@@ -273,9 +276,21 @@ func _tela_menu() -> void:
 
 # ------------------------------------------------------------------ configurações
 
-func _abrir_config() -> void:
+var _aba := 0                    # aba aberta nas configurações
+var _capturando_tecla := ""      # ação esperando a nova tecla (aba Teclas)
+var _botoes_tecla := {}          # ação -> Button
+var _pausa_aberta := false
+
+
+func _abrir_config(aba := -1) -> void:
 	_fechar_config()
+	if aba >= 0:
+		_aba = aba
+	var pc := Jogo.controle_pc()
+	var abas := ["Jogo", "Controles", "Teclas", "Vídeo"] if pc else ["Jogo", "Controles", "Vídeo"]
+	_aba = clampi(_aba, 0, abas.size() - 1)
 	_sobreposicao = Control.new()
+	_sobreposicao.name = "Configuracoes"
 	_sobreposicao.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sobreposicao.mouse_filter = Control.MOUSE_FILTER_STOP
 	ui.add_child(_sobreposicao)
@@ -287,70 +302,261 @@ func _abrir_config() -> void:
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sobreposicao.add_child(centro)
 	var painel := PanelContainer.new()
-	painel.custom_minimum_size = Vector2(620, 0)
+	painel.custom_minimum_size = Vector2(1040, 0)
 	centro.add_child(painel)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 22)
+	v.add_theme_constant_override("separation", 14)
 	painel.add_child(v)
-	_titulo(v, "Configurações", 42)
-	# tela cheia: o próprio botão de tela cheia é colocado nesta linha
-	var linha_tc := HBoxContainer.new()
-	linha_tc.custom_minimum_size = Vector2(0, 56)
-	v.add_child(linha_tc)
-	var ltc := _rotulo(linha_tc, "Tela cheia", 26)
-	ltc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ltc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var vaga := Control.new()
-	vaga.custom_minimum_size = Vector2(56, 56)
-	linha_tc.add_child(vaga)
-	# dificuldade do computador
-	var ld := _rotulo(v, "Dificuldade do computador", 26)
-	ld.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var hd := HBoxContainer.new()
-	hd.add_theme_constant_override("separation", 12)
-	v.add_child(hd)
-	var niveis := [["Fácil", 0.35], ["Normal", 0.6], ["Difícil", 0.85]]
-	var botoes_d := []
-	for n in niveis:
-		var b := _botao(hd, n[0], func(): pass, 180, false, 24, 60)
-		b.toggle_mode = true
-		b.button_pressed = absf(Jogo.dificuldade - float(n[1])) < 0.01
+	_titulo(v, "Configurações", 38)
+	# abas
+	var ha := HBoxContainer.new()
+	ha.alignment = BoxContainer.ALIGNMENT_CENTER
+	ha.add_theme_constant_override("separation", 10)
+	v.add_child(ha)
+	for k in abas.size():
+		var b := _botao(ha, abas[k], func(): _abrir_config(k), 170, false, 22, 50)
+		b.name = "Aba" + abas[k]
 		b.theme_type_variation = "Cartao"
-		botoes_d.append(b)
-		var valor: float = n[1]
-		b.pressed.connect(func():
-			Jogo.dificuldade = valor
-			Jogo.salvar_config()
-			for x in botoes_d:
-				x.button_pressed = x == b)
-	# sensibilidade da câmera
-	var hs := HBoxContainer.new()
-	v.add_child(hs)
-	var ls := _rotulo(hs, "Sensibilidade da câmera", 26)
-	ls.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var valor_s := _rotulo(hs, "%d%%" % roundi(Jogo.sensibilidade * 100.0), 26, TemaUI.AMBAR)
-	var slider := HSlider.new()
-	slider.min_value = 0.5
-	slider.max_value = 2.0
-	slider.step = 0.05
-	slider.value = Jogo.sensibilidade
-	slider.custom_minimum_size = Vector2(0, 40)
-	slider.value_changed.connect(func(x):
-		Jogo.sensibilidade = x
-		valor_s.text = "%d%%" % roundi(x * 100.0)
-		Jogo.salvar_config())
-	v.add_child(slider)
-	_botao(v, "Pronto", _fechar_config, 560, true, 28, 70)
-	# posiciona o botão de tela cheia na linha dele depois que o layout assentar
-	await get_tree().process_frame
-	await get_tree().process_frame
+		b.toggle_mode = true
+		b.button_pressed = k == _aba
+	# conteúdo rolável (cabe em 720 de altura)
+	var rolagem := ScrollContainer.new()
+	rolagem.custom_minimum_size = Vector2(1000, 400)
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(rolagem)
+	var c := VBoxContainer.new()
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.add_theme_constant_override("separation", 14)
+	rolagem.add_child(c)
+	var vaga: Control = null
+	match abas[_aba]:
+		"Jogo":
+			vaga = _config_jogo(c)
+		"Controles":
+			_config_controles(c, pc)
+		"Teclas":
+			_config_teclas(c)
+		"Vídeo":
+			_config_video(c, pc)
+	_botao(v, "Pronto", _fechar_config, 560, true, 28, 64).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var bt := BotaoTelaCheia.instancia()
-	if bt and is_instance_valid(vaga):
-		bt.colocar(vaga.get_global_rect().get_center(), 54.0)
+	if bt:
+		if vaga:
+			# posiciona o botão de tela cheia na linha dele depois que o layout assentar
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if is_instance_valid(vaga) and vaga.is_visible_in_tree():
+				bt.colocar(vaga.get_global_rect().get_center(), 50.0)
+		else:
+			bt.esconder()
+
+
+## Linha "rótulo .... controle" das configurações.
+func _linha(pai: Control, txt: String) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.custom_minimum_size = Vector2(0, 50)
+	pai.add_child(h)
+	var l := _rotulo(h, txt, 23)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return h
+
+
+## Escolha entre opções (botões-cartão). `ao_escolher` recebe o valor.
+func _opcoes(pai: Control, txt: String, opcoes: Array, atual: Variant, ao_escolher: Callable, larg := 130) -> void:
+	var h := _linha(pai, txt)
+	var bs := []
+	for o in opcoes:
+		var b := _botao(h, str(o[0]), func(): pass, larg, false, 19, 46)
+		b.theme_type_variation = "Cartao"
+		b.toggle_mode = true
+		b.button_pressed = o[1] == atual
+		bs.append(b)
+		var valor = o[1]
+		b.pressed.connect(func():
+			for x in bs:
+				x.button_pressed = x == b
+			ao_escolher.call(valor))
+
+
+func _deslizante(pai: Control, txt: String, mn: float, mx: float, passo: float, valor: float, fmt: Callable, ao_mudar: Callable) -> HSlider:
+	var h := _linha(pai, txt)
+	var rv := _rotulo(h, fmt.call(valor), 23, TemaUI.AMBAR)
+	rv.custom_minimum_size = Vector2(90, 0)
+	rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var sl := HSlider.new()
+	sl.min_value = mn
+	sl.max_value = mx
+	sl.step = passo
+	sl.value = valor
+	sl.custom_minimum_size = Vector2(300, 40)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.value_changed.connect(func(x):
+		rv.text = fmt.call(x)
+		ao_mudar.call(x))
+	h.add_child(sl)
+	return sl
+
+
+func _pct(x: float) -> String:
+	return "%d%%" % roundi(x * 100.0)
+
+
+func _config_jogo(c: Control) -> Control:
+	var h := _linha(c, "Tela cheia")
+	var vaga := Control.new()
+	vaga.custom_minimum_size = Vector2(56, 50)
+	h.add_child(vaga)
+	_opcoes(c, "Dificuldade do computador", [["Fácil", 0.35], ["Normal", 0.6], ["Difícil", 0.85]], snappedf(Jogo.dificuldade, 0.05), func(x):
+		Jogo.dificuldade = x
+		Jogo.salvar_config())
+	var detectado := "teclado e mouse" if not Jogo._toque_detectado else "toque"
+	_opcoes(c, "Controles (detectado: %s)" % detectado, [["Automático", "auto"], ["Teclado e mouse", "pc"], ["Toque", "toque"]], Jogo.modo_controle, func(x):
+		Jogo.definir_modo_controle(x)
+		_abrir_config.call_deferred(), 150)
+	return vaga
+
+
+func _config_controles(c: Control, pc: bool) -> void:
+	if pc:
+		_deslizante(c, "Sensibilidade horizontal do mouse", 0.2, 3.0, 0.05, Jogo.sens_h, _pct, func(x):
+			Jogo.sens_h = x
+			Jogo.salvar_config())
+		_deslizante(c, "Sensibilidade vertical do mouse", 0.2, 3.0, 0.05, Jogo.sens_v, _pct, func(x):
+			Jogo.sens_v = x
+			Jogo.salvar_config())
+		_opcoes(c, "Inverter eixo vertical", [["Não", false], ["Sim", true]], Jogo.inverter_y, func(x):
+			Jogo.inverter_y = x
+			Jogo.salvar_config())
+	else:
+		_deslizante(c, "Sensibilidade da câmera (toque)", 0.5, 2.0, 0.05, Jogo.sensibilidade, _pct, func(x):
+			Jogo.sensibilidade = x
+			Jogo.salvar_config())
+	_deslizante(c, "Campo de visão da câmera", 55.0, 95.0, 1.0, Jogo.fov, func(x): return "%d°" % roundi(x), func(x):
+		Jogo.fov = x
+		if partida and partida.camera:
+			partida.camera.fov = x
+		Jogo.salvar_config())
+
+
+func _config_teclas(c: Control) -> void:
+	_botoes_tecla.clear()
+	_capturando_tecla = ""
+	var dica := _rotulo(c, "Clique numa tecla e aperte a nova (Esc cancela). O Golem usa a tecla de esquiva para a Água.", 18, TemaUI.CREME.darkened(0.15))
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dica.custom_minimum_size = Vector2(780, 0)
+	for a in Teclas.ACOES:
+		var acao: String = a[0]
+		var h := _linha(c, a[1])
+		h.custom_minimum_size = Vector2(0, 46)
+		var b := _botao(h, Teclas.rotulo(acao), func(): _esperar_tecla(acao), 220, false, 20, 44)
+		b.name = "Tecla_" + acao
+		b.theme_type_variation = "Cartao"
+		_botoes_tecla[acao] = b
+	var r := _botao(c, "Restaurar padrão", func():
+		Teclas.restaurar()
+		Jogo.salvar_config()
+		_abrir_config(), 320, false, 20, 50)
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+func _esperar_tecla(acao: String) -> void:
+	if _capturando_tecla != "" and _botoes_tecla.has(_capturando_tecla):
+		_botoes_tecla[_capturando_tecla].text = Teclas.rotulo(_capturando_tecla)
+	_capturando_tecla = acao
+	_botoes_tecla[acao].text = "Aperte a tecla…"
+
+
+func _config_video(c: Control, pc: bool) -> void:
+	var nativo := not OS.has_feature("web")
+	if nativo:
+		_opcoes(c, "Modo da janela", [["Janela", "janela"], ["Sem bordas", "sem_bordas"], ["Tela cheia", "tela_cheia"]], Jogo.modo_janela, func(x):
+			Jogo.definir_video(x, Jogo.resolucao), 150)
+		var res := []
+		for r in Jogo.RESOLUCOES:
+			res.append(["%d×%d" % [r.x, r.y], r])
+		var hr := _linha(c, "Resolução (janela)")
+		hr.get_child(0).size_flags_horizontal = Control.SIZE_FILL
+		var fluxo := HFlowContainer.new()
+		fluxo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fluxo.alignment = FlowContainer.ALIGNMENT_END
+		hr.add_child(fluxo)
+		var bs := []
+		for o in res:
+			var b := _botao(fluxo, o[0], func(): pass, 118, false, 17, 44)
+			b.theme_type_variation = "Cartao"
+			b.toggle_mode = true
+			b.button_pressed = o[1] == Jogo.resolucao
+			bs.append(b)
+			var valor: Vector2i = o[1]
+			b.pressed.connect(func():
+				for x in bs:
+					x.button_pressed = x == b
+				Jogo.definir_video(Jogo.modo_janela, valor))
+		_opcoes(c, "VSync", [["Ligado", true], ["Desligado", false]], Jogo.vsync, func(x):
+			Jogo.vsync = x
+			Jogo.salvar_config()
+			Jogo.aplicar_video())
+	else:
+		var n := _rotulo(c, "No navegador, a janela e a resolução seguem o navegador: use o botão de tela cheia (aba Jogo).", 18, TemaUI.CREME.darkened(0.15))
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.custom_minimum_size = Vector2(780, 0)
+	var fps := []
+	for f in Jogo.FPS_OPCOES:
+		fps.append(["Sem limite" if f == 0 else str(f), f])
+	_opcoes(c, "Limite de FPS", fps, Jogo.fps_max, func(x):
+		Jogo.fps_max = x
+		Jogo.salvar_config()
+		Jogo.aplicar_video(), 92)
+	if pc:
+		_deslizante(c, "Escala da HUD", 0.7, 1.4, 0.05, Jogo.escala_hud, _pct, func(x):
+			Jogo.escala_hud = x
+			Jogo.salvar_config()
+			if controles and is_instance_valid(controles):
+				controles._tamanho_layout = Vector2.ZERO)
+
+
+## Aba Teclas: a próxima tecla ou botão do mouse vira a tecla da ação escolhida.
+func _input(ev: InputEvent) -> void:
+	if _capturando_tecla == "":
+		return
+	var valido: bool = (ev is InputEventKey and ev.pressed and not ev.is_echo()) or (ev is InputEventMouseButton and ev.pressed)
+	if not valido:
+		return
+	get_viewport().set_input_as_handled()
+	var acao := _capturando_tecla
+	_capturando_tecla = ""
+	if not (ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_ESCAPE):
+		var novo: InputEvent
+		if ev is InputEventKey:
+			novo = InputEventKey.new()
+			novo.physical_keycode = (ev as InputEventKey).physical_keycode
+		else:
+			novo = InputEventMouseButton.new()
+			novo.button_index = (ev as InputEventMouseButton).button_index
+		Teclas.definir(acao, novo)
+		Jogo.salvar_config()
+	for a in _botoes_tecla:
+		if is_instance_valid(_botoes_tecla[a]):
+			_botoes_tecla[a].text = Teclas.rotulo(a)
+
+
+## PC: Esc fecha as configurações e volta da pausa para a luta.
+func _unhandled_input(ev: InputEvent) -> void:
+	if not Jogo.controle_pc() or not ev.is_action_pressed("pausa"):
+		return
+	if _sobreposicao:
+		_fechar_config()
+		get_viewport().set_input_as_handled()
+	elif _pausa_aberta and partida and not partida.acabou:
+		_limpar_tela()
+		get_viewport().set_input_as_handled()
 
 
 func _fechar_config() -> void:
+	_capturando_tecla = ""
 	if _sobreposicao:
 		_sobreposicao.queue_free()
 		_sobreposicao = null
@@ -520,15 +726,49 @@ func _criar_partida(cfg: Dictionary) -> void:
 	add_child(partida)
 	partida.iniciar(cfg)
 	partida.terminou.connect(_tela_fim)
+	partida.process_mode = Node.PROCESS_MODE_PAUSABLE   # a pausa do treino congela a luta
 	if not cfg["bots"][cfg["local_idx"]] or Jogo.args.has("hud") or Jogo.args.has("captura"):
-		controles = ControlesToque.new()
-		controles.name = "HUD"
-		controles.partida = partida
-		ui.add_child(controles)
-		ui.move_child(controles, 0)
-		controles.sair_pedido.connect(_tela_pausa)
-		if not cfg["bots"][cfg["local_idx"]]:
-			partida.controles = controles
+		_criar_hud(not cfg["bots"][cfg["local_idx"]])
+
+
+## HUD do modo de controle atual: PC (teclado e mouse) ou toque. Só uma existe por vez.
+func _criar_hud(controla: bool) -> void:
+	if controles:
+		controles.queue_free()
+		controles = null
+	controles = ControlesPC.new() if Jogo.controle_pc() else ControlesToque.new()
+	controles.name = "HUD"
+	controles.partida = partida
+	ui.add_child(controles)
+	ui.move_child(controles, 0)
+	controles.sair_pedido.connect(_tela_pausa)
+	if controla:
+		partida.controles = controles
+
+
+## Trocou o modo nas configurações no meio da luta: troca a HUD na hora.
+func _trocar_hud() -> void:
+	if partida == null or controles == null:
+		return
+	var controla := partida.controles == controles
+	_criar_hud(controla)
+
+
+## A cada quadro: a HUD do PC sabe se há menu por cima (solta/prende o cursor), o treino pausa
+## de verdade enquanto a pausa ou as configurações estão abertas, e o botão de tela cheia some
+## durante a luta no PC.
+func _process(_dt: float) -> void:
+	var menu := tela != null or _sobreposicao != null
+	var pc_hud := controles != null and is_instance_valid(controles) and controles is ControlesPC
+	if pc_hud:
+		(controles as ControlesPC).menu_aberto = menu
+	var pausar := menu and partida != null and not partida.acabou and partida.modo == "local" and _contexto == "treino"
+	if get_tree().paused != pausar:
+		get_tree().paused = pausar
+	if pc_hud and not menu and controles.visible:
+		var bt := BotaoTelaCheia.instancia()
+		if bt and bt.visible:
+			bt.esconder()
 
 
 func _iniciar_local() -> void:
@@ -553,11 +793,20 @@ func _iniciar_rede(kits: Array) -> void:
 
 func _tela_pausa() -> void:
 	var v := _nova_tela(false, "Pausa", 0.55)
-	_botao(v, "Continuar", _limpar_tela, 420, true, 30)
+	_pausa_aberta = true
+	_botao(v, "Continuar", _continuar, 420, true, 30)
 	if _contexto == "treino":
 		_botao(v, "Recomeçar", func(): _limpar_tela(); partida.reiniciar(), 420)
 	_botao(v, "Configurações", _abrir_config, 420)
 	_botao(v, "Sair para o menu", _tela_menu, 420)
+
+
+## Volta da pausa para a luta. No PC o cursor já é preso aqui, dentro do clique (o navegador só
+## prende o cursor a partir de um gesto do jogador).
+func _continuar() -> void:
+	_limpar_tela()
+	if controles is ControlesPC and partida and not partida.acabou:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _revanche_local() -> void:
@@ -701,7 +950,7 @@ func _sair_auto() -> void:
 func _telemetria() -> void:
 	while is_inside_tree():
 		await get_tree().create_timer(0.5).timeout
-		var d := {"resultado": tela != null and tela.find_child("PainelResultado", true, false) != null, "partida": partida != null}
+		var d := {"resultado": tela != null and tela.find_child("PainelResultado", true, false) != null, "partida": partida != null, "menu": tela != null or _sobreposicao != null, "pausado": get_tree().paused}
 		if partida:
 			var l := partida.lutador_local()
 			var n := 0
@@ -711,7 +960,8 @@ func _telemetria() -> void:
 				"z": snappedf(l.global_position.z, 0.01), "yaw": snappedf(partida.cam_yaw, 0.001), "acoes": n,
 				"vida": l.vida, "cd": l.cd.map(func(c): return snappedf(c, 0.1)),
 				"hud": controles != null and is_instance_valid(controles) and controles.visible,
-				"dedos": controles._dedos.size() if controles and is_instance_valid(controles) else -1,
+				"dedos": controles._dedos.size() if controles is ControlesToque else -1,
+				"pc": controles is ControlesPC, "cursor": Input.mouse_mode,
 				"bloq": snappedf(controles._bloqueio, 0.01) if controles and is_instance_valid(controles) else -1.0,
 				"acao": l.acao, "morto": l.morto})
 		print("TEL ", JSON.stringify(d))
