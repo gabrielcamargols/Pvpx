@@ -7,7 +7,7 @@ signal partida_rede_iniciada(kits: Array)
 signal revanche_rede
 
 const PORTA := 7777
-const ORDEM := ["pantera", "golem", "arqueiro"]
+const ORDEM := ["pantera", "golem", "arqueiro", "kabuto"]
 
 var kits := {}
 var args := {}

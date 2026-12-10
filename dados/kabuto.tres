@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_hab"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_kit"]
+[ext_resource type="PackedScene" path="res://personagens/kabuto/kabuto_visual.tscn" id="3_vis"]
+
+[sub_resource type="Resource" id="Resource_tsuppari"]
+script = ExtResource("1_hab")
+nome = "Tsuppari"
+icone = "PALMAS"
+recarga = 0.75
+dano = 9.0
+alcance = 3.0
+angulo = 80.0
+preparo = 0.3
+duracao = 0.62
+extra = 6.0
+
+[sub_resource type="Resource" id="Resource_tachiai"]
+script = ExtResource("1_hab")
+nome = "Tachiai"
+icone = "TACHIAI"
+recarga = 5.0
+dano = 13.0
+alcance = 6.0
+angulo = 70.0
+preparo = 0.25
+duracao = 0.32
+recuperacao = 0.55
+atordoamento = 0.35
+
+[sub_resource type="Resource" id="Resource_agarrao"]
+script = ExtResource("1_hab")
+nome = "Yorikiri"
+icone = "AGARRÃO"
+recarga = 8.0
+dano = 15.0
+alcance = 2.8
+angulo = 70.0
+preparo = 0.32
+duracao = 0.8
+recuperacao = 0.8
+velocidade = 5.5
+atordoamento = 0.6
+extra = 8.0
+
+[sub_resource type="Resource" id="Resource_quitina"]
+script = ExtResource("1_hab")
+nome = "Quitina Firme"
+icone = "QUITINA"
+recarga = 9.0
+dano = 7.0
+duracao = 1.1
+raio = 2.6
+extra = 0.65
+
+[sub_resource type="Resource" id="Resource_yokozuna"]
+script = ExtResource("1_hab")
+nome = "Hakkeyoi — Yokozuna"
+icone = "YOKOZUNA"
+recarga = 22.0
+dano = 22.0
+alcance = 9.0
+angulo = 70.0
+preparo = 0.5
+duracao = 1.0
+recuperacao = 0.8
+velocidade = 12.0
+atordoamento = 0.8
+extra = 12.0
+
+[resource]
+script = ExtResource("2_kit")
+id = "kabuto"
+nome = "Kabuto"
+classe = "Sumotori"
+vida = 145.0
+velocidade = 5.4
+raio = 0.75
+altura = 2.1
+visual = ExtResource("3_vis")
+cor_hud = Color(0.55, 0.36, 0.22, 1)
+basico = SubResource("Resource_tsuppari")
+h1 = SubResource("Resource_tachiai")
+h2 = SubResource("Resource_agarrao")
+h3 = SubResource("Resource_quitina")
+h4 = SubResource("Resource_yokozuna")

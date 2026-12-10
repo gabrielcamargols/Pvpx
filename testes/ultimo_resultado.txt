@@ -1,5 +1,5 @@
-OK    três kits carregados  
-OK    as 9 combinações iniciam a partida  9/9
+OK    os quatro kits carregados  
+OK    as 16 combinações iniciam a partida  16/16
 OK    cobertura bloqueia o corpo  x=-7.55
 OK    entrada/muro seguram o lutador na arena  x=-13.76
 OK    muro norte segura o lutador  z=12.93
@@ -49,6 +49,16 @@ OK    Chuva: círculo de aviso aparece antes do dano
 OK    Arqueiro finca os pés na Chuva  
 OK    Chuva causa dano na área  dano 25
 OK    Chuva não acerta fora do círculo  
+OK    Kabuto Tsuppari: acerta e empurra para longe  dano 9, empurrou 0.6 m
+OK    Kabuto Tachiai: avança, acerta e atordoa  avançou 3.8 m
+OK    Kabuto Tachiai errado: fica exposto na recuperação  33 quadros
+OK    Kabuto Yorikiri: agarra e conduz o oponente  levou 2.2 m
+OK    Kabuto Yorikiri: solta com dano e atordoamento  dano 15
+OK    Kabuto Yorikiri contra o muro: dano extra  dano 23
+OK    Kabuto Quitina: absorve parte do dano, sem empurrão nem atordoamento  levou 5.6 de 16
+OK    Kabuto Quitina: revida com empurrão ao terminar  
+OK    Kabuto Yokozuna: arranca, agarra e solta com o golpe final  dano 22, ação ''
+OK    Kabuto Yokozuna errado: fica exposto  49 quadros
 OK    uma câmera atual, a da partida  
 OK    sol na própria cena, com sombra  
 OK    um WorldEnvironment com céu e tonemapper AgX  
@@ -136,15 +146,35 @@ OK    ARQUEIRO PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, 
 OK    ARQUEIRO PC: tecla personalizada assume a habilidade  
 OK    ARQUEIRO PC: com menu aberto o teclado e o mouse não mexem na luta  
 OK    ARQUEIRO PC: Esc abre a pausa  
+OK    KABUTO PC: sem controles de toque e mouse sem emular dedo  
+OK    KABUTO PC: WASD anda para frente, direita, trás e esquerda da câmera  desvios -0° 7° 7° 7°
+OK    KABUTO PC: diagonal não é mais rápida (normalizada) e vai a 45°  diagonal/reto = 1.06
+OK    KABUTO PC: mouse gira a câmera (100 px = 10°, para a direita)  
+OK    KABUTO PC: volta completa de 360° sem trava  
+OK    KABUTO PC: vertical limitada (-60° a 25°)  
+OK    KABUTO PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    KABUTO PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
+OK    KABUTO PC: habilidade em recarga não repete e a HUD marca a recusa  
+OK    KABUTO PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, câmera -90°
+OK    KABUTO PC: tecla personalizada assume a habilidade  
+OK    KABUTO PC: com menu aberto o teclado e o mouse não mexem na luta  
+OK    KABUTO PC: Esc abre a pausa  
 OK    modo toque: teclado não move nem ataca (sem conflito entre os modos)  
-OK    partidas bot x bot terminam com vencedor  9/9
-RESULTADO: 140/140
+OK    partidas bot x bot terminam com vencedor  16/16
+RESULTADO: 163/163
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
 pantera x arqueiro: venceu arqueiro em 13s
+pantera x kabuto: venceu pantera em 13s
 golem x pantera: venceu pantera em 16s
 golem x golem: venceu golem em 34s
 golem x arqueiro: venceu golem em 9s
-arqueiro x pantera: venceu arqueiro em 15s
+golem x kabuto: venceu golem em 18s
+arqueiro x pantera: venceu arqueiro em 17s
 arqueiro x golem: venceu golem em 11s
-arqueiro x arqueiro: venceu arqueiro em 17s
+arqueiro x arqueiro: venceu arqueiro em 15s
+arqueiro x kabuto: venceu kabuto em 11s
+kabuto x pantera: venceu pantera em 12s
+kabuto x golem: venceu kabuto em 21s
+kabuto x arqueiro: venceu kabuto em 12s
+kabuto x kabuto: venceu kabuto em 21s

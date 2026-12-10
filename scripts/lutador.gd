@@ -271,6 +271,13 @@ func tentar(i: int) -> bool:
 					_mirar_camera()
 					_iniciar("fogo", i, "berserk")
 					dados["dur"] = h.duracao * (1.3 if elemento == 4 else 1.0)
+		"kabuto":
+			match i:
+				0: _mirar_camera(); _iniciar("tsuppari", i)
+				1: _mirar_camera(); _iniciar("tachiai", i)
+				2: _mirar_camera(); _iniciar("yorikiri", i)
+				3: _iniciar("quitina", i, "firme")
+				4: _mirar_camera(); _iniciar("yokozuna", i)
 		"arqueiro":
 			match i:
 				0: _mirar_camera(); _iniciar("tiro", i)
@@ -500,6 +507,106 @@ func _tick_acao(dt: float) -> void:
 					_acertar(oponente, h.dano * mult(4), "fogo", {"empurrao": lado.normalized() * 6.0 + Vector3.UP * 2.5})
 			if t >= float(dados.get("dur", h.duracao)):
 				terminar_acao()
+		# ---------------- KABUTO (sumô)
+		"tsuppari":
+			# empurrão de duas palmas: pouco dano, empurra longe
+			_mover_livre(dt, 0.3, false)
+			if fase == "preparo" and t >= h.preparo:
+				_fase("golpe")
+				if no_cone(h.alcance, h.angulo):
+					_acertar(oponente, h.dano, "tsuppari", {"empurrao": frente() * h.extra + Vector3.UP * 1.5})
+			if t >= h.duracao:
+				terminar_acao()
+		"tachiai":
+			# investida curta de ombro e chifre: atordoa um instante
+			if fase == "preparo":
+				_parar(dt, 40.0)
+				if t >= h.preparo:
+					_fase("avanco")
+			elif fase == "avanco":
+				var vt := frente() * (h.alcance / h.duracao)
+				velocity.x = vt.x; velocity.z = vt.z
+				if no_cone(1.0, h.angulo):
+					_acertar(oponente, h.dano, "tachiai", {"empurrao": frente() * 10.0 + Vector3.UP * 2.0, "atordoar": h.atordoamento})
+					_fase("acertou")
+				elif _t_fase() >= h.duracao:
+					_fase("recuperando")
+			elif fase == "acertou":
+				_parar(dt, 50.0)
+				if _t_fase() >= 0.35:
+					terminar_acao()
+			elif fase == "recuperando":
+				_parar(dt, 40.0)
+				if _t_fase() >= h.recuperacao:
+					terminar_acao()
+		"yorikiri":
+			# agarra pela frente e conduz o oponente; contra um muro, bate mais forte
+			if fase == "preparo":
+				_parar(dt)
+				if t >= h.preparo:
+					if no_cone(h.alcance, h.angulo) and oponente.agarrado_por == null:
+						_agarrar(oponente)
+						_fase("conduzir")
+						_registrar_acerto("yorikiri_agarrou")
+					else:
+						_fase("recolher")
+			elif fase == "conduzir":
+				if _conduzir(h.velocidade) or _t_fase() >= h.duracao:
+					var muro := bool(dados.get("muro", false))
+					_soltar(h.dano + (h.extra if muro else 0.0), "yorikiri_muro" if muro else "yorikiri",
+						frente() * 8.0 + Vector3.UP * 3.0, h.atordoamento * (1.5 if muro else 1.0))
+					_fase("fim")
+			elif fase == "fim":
+				_parar(dt)
+				if _t_fase() >= 0.4:
+					terminar_acao()
+			elif fase == "recolher":
+				_parar(dt)
+				if _t_fase() >= h.recuperacao:
+					terminar_acao()
+		"quitina":
+			# finca os pés e fecha a carapaça: absorve dano e não é empurrado nem atordoado;
+			# se absorveu algum golpe, devolve com um empurrão em volta ao terminar
+			_parar(dt, 60.0)
+			if t >= h.duracao:
+				if int(dados.get("absorveu", 0)) > 0 and oponente and not oponente.morto:
+					var fora := oponente.global_position - global_position
+					fora.y = 0.0
+					if fora.length() - oponente.kit.raio <= h.raio:
+						_acertar(oponente, h.dano, "quitina_revide", {"empurrao": fora.normalized() * 9.0 + Vector3.UP * 2.0})
+					partida.evento("impacto", {"pos": global_position, "raio": h.raio, "cor": Color(0.55, 0.36, 0.22)})
+				terminar_acao()
+		"yokozuna":
+			# ultimate: postura, arrancada longa; no contato agarra e conduz até soltar ou bater no muro
+			if fase == "preparo":
+				_parar(dt)
+				yaw = lerp_angle(yaw, entrada.yaw_mira, minf(1.0, 4.0 * dt))
+				if t >= h.preparo:
+					_fase("arrancada")
+			elif fase == "arrancada":
+				var vy := frente() * h.velocidade
+				velocity.x = vy.x; velocity.z = vy.z
+				if no_cone(1.2, h.angulo) and oponente.agarrado_por == null:
+					_agarrar(oponente)
+					_fase("conduzir")
+					_registrar_acerto("yokozuna_agarrou")
+				elif _t_fase() >= h.alcance / h.velocidade:
+					_fase("recuperando")
+			elif fase == "conduzir":
+				if _conduzir(h.velocidade * 0.7) or _t_fase() >= h.duracao:
+					var muro2 := bool(dados.get("muro", false))
+					_soltar(h.dano + (h.extra if muro2 else 0.0), "yokozuna_muro" if muro2 else "yokozuna",
+						frente() * 12.0 + Vector3.UP * 4.0, h.atordoamento * (1.5 if muro2 else 1.0))
+					partida.evento("impacto", {"pos": global_position + frente() * 1.6, "raio": 2.4, "cor": Color(1, 0.55, 0.2)})
+					_fase("fim")
+			elif fase == "fim":
+				_parar(dt)
+				if _t_fase() >= 0.5:
+					terminar_acao()
+			elif fase == "recuperando":
+				_parar(dt, 35.0)
+				if _t_fase() >= h.recuperacao:
+					terminar_acao()
 		# ---------------- ARQUEIRO
 		"tiro":
 			_mover_livre(dt, 0.4, false)
@@ -545,6 +652,47 @@ func _tick_acao(dt: float) -> void:
 			terminar_acao()
 
 
+## Kabuto: segura o oponente à frente (ele para de agir até ser solto).
+func _agarrar(alvo: Lutador) -> void:
+	dados["alvo"] = alvo
+	alvo.agarrado_por = self
+	alvo.terminar_acao()
+	dados["muro"] = false
+
+
+## Kabuto: anda para a frente levando o oponente colado ao peito. Só muros e coberturas (camada 1)
+## param o oponente; true quando ele bate num deles (ou caiu/morreu).
+func _conduzir(vel: float) -> bool:
+	var alvo: Lutador = dados.get("alvo")
+	if alvo == null or not is_instance_valid(alvo) or alvo.morto:
+		return true
+	var passo := frente() * vel
+	velocity.x = passo.x; velocity.z = passo.z
+	var pos := global_position + frente() * (kit.raio + alvo.kit.raio + 0.15)
+	pos.y = alvo.global_position.y
+	var antes := alvo.collision_mask
+	alvo.collision_mask = 1
+	var col := alvo.move_and_collide(pos - alvo.global_position)
+	alvo.collision_mask = antes
+	alvo.velocity = Vector3.ZERO
+	if col != null and absf(col.get_normal().y) < 0.5:
+		dados["muro"] = true
+		velocity.x = 0.0; velocity.z = 0.0
+		return true
+	return false
+
+
+## Kabuto: solta o oponente agarrado com o golpe final.
+func _soltar(dano: float, nome: String, empurrao: Vector3, atordoar: float) -> void:
+	var alvo: Lutador = dados.get("alvo")
+	dados.erase("alvo")
+	if alvo == null or not is_instance_valid(alvo):
+		return
+	if alvo.agarrado_por == self:
+		alvo.agarrado_por = null
+	_acertar(alvo, dano, nome, {"empurrao": empurrao, "atordoar": atordoar})
+
+
 func _acertar(alvo: Lutador, dano: float, nome: String, efeitos := {}) -> void:
 	if alvo == null or alvo.morto:
 		return
@@ -555,12 +703,19 @@ func _acertar(alvo: Lutador, dano: float, nome: String, efeitos := {}) -> void:
 func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 	if morto:
 		return
+	if acao == "quitina":
+		# Quitina Firme: absorve parte do dano e ignora empurrão e atordoamento
+		q *= 1.0 - kit.h3.extra
+		dados["absorveu"] = int(dados.get("absorveu", 0)) + 1
+		efeitos = efeitos.duplicate()
+		efeitos.erase("empurrao")
+		efeitos.erase("atordoar")
 	vida = maxf(0.0, vida - q)
 	hit_t = 0.15
 	partida.evento("dano", {"quem": indice, "q": q, "pos": centro() + Vector3.UP * 0.8})
 	if efeitos.has("empurrao") and agarrado_por == null:
 		var e: Vector3 = efeitos["empurrao"]
-		var massa := 0.45 if kit.id == "golem" else 1.0
+		var massa := 0.45 if kit.id == "golem" else (0.6 if kit.id == "kabuto" else 1.0)
 		velocity += e * massa
 	if efeitos.has("atordoar") and float(efeitos["atordoar"]) > 0.0:
 		var at := float(efeitos["atordoar"])
@@ -623,5 +778,6 @@ func _nome_acao_indice(i: int) -> String:
 		"pantera": ["espada", "investida", "cabo", "esquiva", "ultimate"],
 		"golem": ["soco", "terra", "ar", "agua", "fogo"],
 		"arqueiro": ["tiro", "triplo", "adaga", "salto", "chuva"],
+		"kabuto": ["tsuppari", "tachiai", "yorikiri", "quitina", "yokozuna"],
 	}
 	return nomes[kit.id][i]

@@ -41,6 +41,7 @@ func pensar(dt: float) -> void:
 	match eu.kit.id:
 		"arqueiro": ideal = 9.0
 		"golem": ideal = 1.4
+		"kabuto": ideal = 1.0
 	if eu.acao == "fogo":
 		e.mover = Vector2(0, 1)   # mira o avanço no oponente
 		return
@@ -92,6 +93,17 @@ func _escolher(dist: float) -> int:
 			if _pronto(3) and dist > 3.0 and dist < 12.0:
 				return 3
 			if dist < 2.5:
+				return 0
+		"kabuto":
+			if _pronto(3) and opor and dist < 4.0 and rng.randf() < dificuldade:
+				return 3          # Quitina Firme contra golpe vindo
+			if _pronto(4) and dist > 2.0 and dist < 8.0 and (o.atordoado_t > 0.2 or rng.randf() < 0.25):
+				return 4
+			if _pronto(2) and dist < 1.8:
+				return 2
+			if _pronto(1) and dist > 2.0 and dist < 6.0:
+				return 1          # Tachiai fecha a distância
+			if dist < 2.0:
 				return 0
 		"arqueiro":
 			if _pronto(3) and dist < 3.0:

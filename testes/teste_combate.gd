@@ -325,6 +325,14 @@ func duelo(dist: float) -> Array:
 
 
 func _rodar() -> void:
+	if OS.has_environment("SO_KABUTO"):
+		await teste_kabuto()
+		get_tree().quit()
+		return
+	if OS.has_environment("SO_BAL"):   # balanceamento: várias partidas bot x bot de um personagem
+		await balanco(OS.get_environment("SO_BAL"), int(OS.get_environment("N_BAL")) if OS.has_environment("N_BAL") else 6)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_PC"):   # atalho para depurar só o PC
 		await teste_pc(OS.get_environment("SO_PC"))
 		get_tree().quit()
@@ -334,7 +342,7 @@ func _rodar() -> void:
 		get_tree().quit()
 		return
 	print("== Seleção e início ==")
-	ok("três kits carregados", Jogo.kits.size() == 3 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null)
+	ok("os quatro kits carregados", Jogo.kits.size() == 4 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null and Jogo.kit("kabuto") != null)
 	var combos := 0
 	for a in Jogo.ORDEM:
 		for b in Jogo.ORDEM:
@@ -342,7 +350,8 @@ func _rodar() -> void:
 			await frames(10)
 			if partida.lutadores.size() == 2 and partida.lutadores[0].kit.id == a and partida.lutadores[1].kit.id == b and not partida.acabou:
 				combos += 1
-	ok("as 9 combinações iniciam a partida", combos == 9, "%d/9" % combos)
+	var n_comb := Jogo.ORDEM.size() * Jogo.ORDEM.size()
+	ok("as %d combinações iniciam a partida" % n_comb, combos == n_comb, "%d/%d" % [combos, n_comb])
 
 	print("== Colisões ==")
 	await nova("pantera", "golem")
@@ -658,6 +667,9 @@ func _rodar() -> void:
 	await frames(180)
 	ok("Chuva não acerta fora do círculo", p.vida == v0)
 
+	print("== Kabuto ==")
+	await teste_kabuto()
+
 	print("== Cena 3D (checagens da skill godot-3d-essentials) ==")
 	if partida:
 		partida.queue_free()
@@ -876,7 +888,7 @@ func _rodar() -> void:
 			lista.append("%s x %s: %s em %.0fs" % [k0, k1, ("venceu " + partida.lutadores[partida.vencedor].kit.id) if partida.acabou else "sem fim", t / 60.0])
 	for s in lista:
 		print("     " + s)
-	ok("partidas bot x bot terminam com vencedor", completas >= 8, "%d/9" % completas)
+	ok("partidas bot x bot terminam com vencedor", completas >= lista.size() - 1, "%d/%d" % [completas, lista.size()])
 
 	var total := resultados.size()
 	var passou := resultados.filter(func(r): return r[1]).size()
@@ -1132,6 +1144,140 @@ func teste_toque_ignora_teclado() -> void:
 	partida.queue_free()
 	partida = null
 	await frames(2)
+
+
+func teste_kabuto() -> void:
+	await nova("kabuto", "pantera")
+	var lg := duelo(0.75 + 0.45 + 1.8)
+	var kb: Lutador = lg[0]
+	var p: Lutador = lg[1]
+	var h := kb.kit
+	# Tsuppari: pouco dano, empurra longe
+	var v0 := p.vida
+	var x0 := p.global_position.x
+	apertar(kb, 0)
+	await frames(45)
+	ok("Kabuto Tsuppari: acerta e empurra para longe", is_equal_approx(v0 - p.vida, h.basico.dano) and p.global_position.x - x0 > 0.45, "dano %.0f, empurrou %.1f m" % [v0 - p.vida, p.global_position.x - x0])
+	# Tachiai: arrancada curta, atordoa
+	lg = duelo(5.0)
+	kb = lg[0]; p = lg[1]
+	v0 = p.vida
+	var k0 := kb.global_position.x
+	apertar(kb, 1)
+	var atordoou := false
+	for i in 50:
+		await frames(1)
+		atordoou = atordoou or p.atordoado_t > 0.0
+	ok("Kabuto Tachiai: avança, acerta e atordoa", kb.global_position.x - k0 > 2.0 and is_equal_approx(v0 - p.vida, h.h1.dano) and atordoou, "avançou %.1f m" % (kb.global_position.x - k0))
+	await frames(40)
+	lg = duelo(14.0)
+	kb = lg[0]
+	kb.cd[1] = 0.0
+	apertar(kb, 1)
+	var exposto := 0
+	for i in 80:
+		await frames(1)
+		if kb.fase == "recuperando":
+			exposto += 1
+	ok("Kabuto Tachiai errado: fica exposto na recuperação", exposto >= int(h.h1.recuperacao * 60) - 3, "%d quadros" % exposto)
+	# Yorikiri: agarra, conduz e solta com dano
+	await frames(40)
+	lg = duelo(0.75 + 0.45 + 1.4)
+	kb = lg[0]; p = lg[1]
+	v0 = p.vida
+	x0 = p.global_position.x
+	apertar(kb, 2)
+	var agarrou := false
+	var levou := 0.0
+	var atordoado_yori := false
+	for i in 120:
+		await frames(1)
+		if p.agarrado_por == kb:
+			agarrou = true
+			levou = p.global_position.x - x0
+		atordoado_yori = atordoado_yori or p.atordoado_t > 0.0
+	await frames(30)
+	ok("Kabuto Yorikiri: agarra e conduz o oponente", agarrou and levou > 2.0, "levou %.1f m" % levou)
+	ok("Kabuto Yorikiri: solta com dano e atordoamento", p.agarrado_por == null and is_equal_approx(v0 - p.vida, h.h2.dano) and atordoado_yori and kb.acao == "", "dano %.0f" % (v0 - p.vida))
+	# Yorikiri contra o muro: bate mais forte
+	kb.cd[2] = 0.0
+	por(kb, Vector3(4.0, 0.05, -Arena.APOTEMA + 4.2), 0.0)
+	por(p, Vector3(4.0, 0.05, -Arena.APOTEMA + 4.2 - 2.4), PI)
+	p.atordoado_t = 0.0
+	await frames(3)
+	v0 = p.vida
+	apertar(kb, 2)
+	await frames(120)
+	ok("Kabuto Yorikiri contra o muro: dano extra", p.vida == v0 - h.h2.dano - h.h2.extra and int(kb.estatisticas["acertos"].get("yorikiri_muro", 0)) == 1, "dano %.0f" % (v0 - p.vida))
+	# Quitina Firme: absorve, não é empurrado nem atordoado, e devolve
+	lg = duelo(0.75 + 0.45 + 1.2)
+	kb = lg[0]; p = lg[1]
+	await frames(30)
+	var vk := kb.vida
+	var pos_k := kb.global_position
+	apertar(kb, 3)
+	await frames(3)
+	p.cd[1] = 0.0
+	apertar(p, 1)        # investida da Pantera (empurra e atordoa)
+	await frames(30)
+	var levado := vk - kb.vida
+	ok("Kabuto Quitina: absorve parte do dano, sem empurrão nem atordoamento", levado > 0.0 and levado <= p.kit.h1.dano * (1.0 - h.h3.extra) + 0.01 and kb.global_position.distance_to(pos_k) < 0.3 and kb.atordoado_t == 0.0, "levou %.1f de %.0f" % [levado, p.kit.h1.dano])
+	var vp := p.vida
+	await frames(60)
+	ok("Kabuto Quitina: revida com empurrão ao terminar", int(kb.estatisticas["acertos"].get("quitina_revide", 0)) == 1 and p.vida < vp)
+	# Ultimate: arrancada longa, agarra e conduz
+	await frames(40)
+	lg = duelo(7.0)
+	kb = lg[0]; p = lg[1]
+	p.atordoado_t = 0.0
+	v0 = p.vida
+	apertar(kb, 4)
+	var agarrou2 := false
+	for i in 180:
+		await frames(1)
+		agarrou2 = agarrou2 or p.agarrado_por == kb
+	ok("Kabuto Yokozuna: arranca, agarra e solta com o golpe final", agarrou2 and p.agarrado_por == null and v0 - p.vida >= h.h4.dano - 0.01 and kb.acao == "", "dano %.0f, ação '%s'" % [v0 - p.vida, kb.acao])
+	await frames(40)
+	lg = duelo(16.0)
+	kb = lg[0]
+	kb.cd[4] = 0.0
+	apertar(kb, 4)
+	var exposto2 := 0
+	for i in 150:
+		await frames(1)
+		if kb.fase == "recuperando":
+			exposto2 += 1
+	ok("Kabuto Yokozuna errado: fica exposto", exposto2 >= int(h.h4.recuperacao * 60) - 3, "%d quadros" % exposto2)
+
+
+func balanco(k: String, n: int) -> void:
+	for o in Jogo.ORDEM:
+		if o == k:
+			continue
+		var vit := 0
+		var est := {}
+		var tempo := 0.0
+		for r in n:
+			var lado := r % 2
+			await nova(k if lado == 0 else o, o if lado == 0 else k)
+			for i in 2:
+				var bot := Bot.new()
+				bot.configurar(partida.lutadores[i], 0.8)
+				partida.bots[i] = bot
+			var t := 0
+			while not partida.acabou and t < 60 * 150:
+				await frames(1)
+				t += 1
+			tempo += t / 60.0
+			if partida.acabou and partida.vencedor == lado:
+				vit += 1
+			var eu: Lutador = partida.lutadores[lado]
+			for tipo in ["acoes", "acertos"]:
+				for a in eu.estatisticas[tipo]:
+					var ch: String = tipo + ":" + a
+					est[ch] = int(est.get(ch, 0)) + int(eu.estatisticas[tipo][a])
+			est["vida_final_op"] = float(est.get("vida_final_op", 0.0)) + partida.lutadores[1 - lado].vida
+		print("BAL %s x %s: %d/%d vitórias, %.0fs média · %s" % [k, o, vit, n, tempo / n, est])
 
 
 func _faixa_livre() -> bool:
