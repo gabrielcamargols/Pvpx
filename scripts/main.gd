@@ -10,6 +10,7 @@ const DESCRICOES := {
 	"pantera": "Corpo a corpo equilibrado. Investida longa, cabo que atordoa, esquiva lateral e golpe carregado.",
 	"golem": "Tanque pesado, sem esquiva. Agarra (Terra), gira (Ar), onda lenta (Água) e Berserk (Fogo). Fortifique um elemento.",
 	"arqueiro": "Ágil, à distância. Flecha precisa, disparo triplo, adaga, salto longo e Chuva de Flechas.",
+	"kabuto": "Besouro de sumô. Empurra com as palmas, investe de chifre, agarra até o muro e fecha a carapaça.",
 }
 
 var ui: Control
@@ -887,22 +888,27 @@ func _vitrine(vista: String) -> void:
 	partida = Partida.new()
 	add_child(partida)
 	partida.iniciar({"modo": "teste", "kits": ["pantera", "golem"], "local_idx": 0, "bots": [false, false]})
-	var extra := Lutador.new()
-	extra.configurar(Jogo.kit("arqueiro"), 1, partida)
-	partida.add_child(extra)
-	var ls := [partida.lutadores[0], partida.lutadores[1], extra]
-	var xs := [-2.2, 0.4, 2.8]
+	# todos os personagens lado a lado (dois da partida + os demais como extras)
+	var ls := [partida.lutadores[0], partida.lutadores[1]]
+	for id in Jogo.ORDEM.slice(2):
+		var extra := Lutador.new()
+		extra.configurar(Jogo.kit(id), 1, partida)
+		partida.add_child(extra)
+		ls.append(extra)
+	var xs := []
+	for i in ls.size():
+		xs.append((i - (ls.size() - 1) * 0.5) * 2.6 + 0.3)
 	var y := 0.0 if vista == "frente" else PI
 	if vista == "34":
 		y = PI * 0.8
-	for i in 3:
+	for i in ls.size():
 		ls[i].reiniciar(Vector3(xs[i], 0.05, 0), y)
 		ls[i].set_physics_process(false)
 	partida.set_physics_process(false)
 	var cam := Camera3D.new()
 	partida.add_child(cam)
 	cam.fov = 40
-	cam.position = Vector3(0.3, 1.5, -8.5)
+	cam.position = Vector3(0.3, 1.5, -10.5)
 	cam.look_at(Vector3(0.3, 1.0, 0), Vector3.UP)
 	if Jogo.args.has("foco"):
 		var f := int(Jogo.args["foco"])
@@ -911,6 +917,8 @@ func _vitrine(vista: String) -> void:
 		cam.position = alvo + Vector3(sin(ang), 0.15, -cos(ang)) * (2.6 + ls[f].kit.altura)
 		cam.look_at(alvo, Vector3.UP)
 	cam.current = true
+	if Jogo.args.has("mov"):      # andando no lugar (para ver o ciclo de passos)
+		ls[int(Jogo.args.get("quem", "0"))].velocidade_vis = float(Jogo.args["mov"])
 	var acao: String = Jogo.args.get("acao", "")
 	if acao != "":
 		for l in ls:

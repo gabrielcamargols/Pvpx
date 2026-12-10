@@ -7,6 +7,7 @@ const KIT := {
 	"pantera": ["espada", "investida", "cabo", "esquiva", "golpe_carregado"],
 	"golem": ["soco", "terra", "ar", "agua", "fogo"],
 	"arqueiro": ["arco", "tres_flechas", "adaga", "salto", "chuva"],
+	"kabuto": ["palmas", "tachiai", "agarrao", "quitina", "yokozuna"],
 }
 
 
@@ -121,6 +122,43 @@ static func desenhar(ci: CanvasItem, nome: String, c: Vector2, tam: float, cor: 
 			_l(ci, c, s, [[0.0, 0.85], [-0.48, 0.6], [-0.62, 0.15], [-0.38, -0.3], [-0.2, 0.0], [-0.05, -0.55], [0.12, -0.9],
 				[0.28, -0.4], [0.45, -0.55], [0.62, 0.05], [0.5, 0.6]], cor, w, true)
 			_l(ci, c, s, [[0.0, 0.62], [-0.18, 0.35], [0.0, 0.02], [0.18, 0.35]], cor, w * 0.65, true)
+		"palmas":
+			# duas palmas abertas empurrando para a frente
+			for dx in [-0.42, 0.42]:
+				_l(ci, c, s, [[dx - 0.28, 0.75], [dx - 0.28, -0.25], [dx - 0.16, -0.62], [dx + 0.16, -0.62], [dx + 0.28, -0.3], [dx + 0.28, 0.75]], cor, w, false)
+				_l(ci, c, s, [[dx - 0.28, -0.05], [dx - 0.45, -0.25]], cor, w * 0.7)
+			_l(ci, c, s, [[-0.95, -0.85], [-0.75, -0.85]], cor, w * 0.6)
+			_l(ci, c, s, [[0.75, -0.85], [0.95, -0.85]], cor, w * 0.6)
+		"tachiai":
+			# chifre de besouro avançando
+			_l(ci, c, s, [[-0.25, 0.55], [0.35, 0.55], [0.55, 0.2], [0.55, -0.15]], cor, w)
+			_l(ci, c, s, [[0.55, -0.15], [0.85, -0.55]], cor, w)
+			_l(ci, c, s, [[0.55, -0.15], [0.3, -0.55]], cor, w * 0.85)
+			_l(ci, c, s, [[-0.25, 0.55], [-0.25, 0.1], [0.2, -0.1], [0.55, -0.15]], cor, w * 0.85)
+			_l(ci, c, s, [[-0.95, -0.2], [-0.55, -0.2]], cor, w * 0.6)
+			_l(ci, c, s, [[-0.98, 0.15], [-0.6, 0.15]], cor, w * 0.6)
+			_l(ci, c, s, [[-0.95, 0.5], [-0.55, 0.5]], cor, w * 0.6)
+		"agarrao":
+			# dois braços fechando em volta (abraço do yorikiri)
+			_arco(ci, c, s, Vector2(0.0, 0.05), 0.62, 200, 340, cor, w)
+			_arco(ci, c, s, Vector2(0.0, 0.25), 0.5, 20, 160, cor, w)
+			_l(ci, c, s, [[-0.58, -0.17], [-0.2, 0.05]], cor, w * 0.85)
+			_l(ci, c, s, [[0.58, -0.17], [0.2, 0.05]], cor, w * 0.85)
+			ci.draw_circle(c + Vector2(0.0, -0.05) * s, 0.16 * s, cor)
+		"quitina":
+			# carapaça fechada: élitros com a linha do meio
+			_l(ci, c, s, [[0.0, -0.8], [0.55, -0.55], [0.75, 0.05], [0.5, 0.65], [0.0, 0.85], [-0.5, 0.65], [-0.75, 0.05], [-0.55, -0.55]], cor, w, true)
+			_l(ci, c, s, [[0.0, -0.8], [0.0, 0.85]], cor, w * 0.75)
+			_l(ci, c, s, [[-0.35, -0.2], [-0.45, 0.3]], cor, w * 0.5)
+			_l(ci, c, s, [[0.35, -0.2], [0.45, 0.3]], cor, w * 0.5)
+		"yokozuna":
+			# chifre grande do kabuto (forquilha) sobre a faixa do mawashi
+			_l(ci, c, s, [[0.0, 0.25], [0.0, -0.45]], cor, w * 1.3)
+			_l(ci, c, s, [[0.0, -0.45], [-0.45, -0.8], [-0.62, -0.6]], cor, w)
+			_l(ci, c, s, [[0.0, -0.45], [0.45, -0.8], [0.62, -0.6]], cor, w)
+			_l(ci, c, s, [[-0.8, 0.45], [0.8, 0.45]], cor, w * 1.2)
+			_l(ci, c, s, [[-0.2, 0.45], [-0.3, 0.88]], cor, w * 0.8)
+			_l(ci, c, s, [[0.2, 0.45], [0.3, 0.88]], cor, w * 0.8)
 		"gema":
 			_l(ci, c, s, [[-0.75, -0.25], [-0.4, -0.7], [0.4, -0.7], [0.75, -0.25], [0.0, 0.8]], cor, w, true)
 			_l(ci, c, s, [[-0.75, -0.25], [0.75, -0.25]], cor, w * 0.6)

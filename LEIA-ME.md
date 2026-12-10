@@ -80,17 +80,17 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 
 ## Controles no PC (teclado e mouse)
 
-| Tecla | Pantera | Golem | Arqueiro |
-|---|---|---|---|
-| **W A S D** (ou setas) | anda (relativo à câmera; diagonal normalizada) | anda | anda |
-| **Mouse** | câmera e mira (360° na horizontal; vertical de −60° a 25°) | idem | idem |
-| **Botão esquerdo** (segurar repete) | Espada | Soco | Flecha |
-| **Botão direito** | Investida | Terra (agarrão) | Disparo Triplo |
-| **Q** | Cabo | Ar (giro em área) | Adaga |
-| **Shift** | Esquiva | Água (o Golem não esquiva) | Esquiva Longa |
-| **R** | Golpe Carregado | Fogo — Berserk | Chuva de Flechas: R mira, botão esquerdo (ou R) dispara, botão direito cancela |
-| **F** | — | Fortificar elemento: F e depois a tecla do elemento | — |
-| **Esc** | pausa (e volta da pausa) | | |
+| Tecla | Pantera | Golem | Arqueiro | Kabuto |
+|---|---|---|---|---|
+| **W A S D** (ou setas) | anda (relativo à câmera; diagonal normalizada) | anda | anda | anda |
+| **Mouse** | câmera e mira (360° na horizontal; vertical de −60° a 25°) | idem | idem | idem |
+| **Botão esquerdo** (segurar repete) | Espada | Soco | Flecha | Tsuppari |
+| **Botão direito** | Investida | Terra (agarrão) | Disparo Triplo | Tachiai |
+| **Q** | Cabo | Ar (giro em área) | Adaga | Yorikiri |
+| **Shift** | Esquiva | Água (o Golem não esquiva) | Esquiva Longa | Quitina Firme (o Kabuto não esquiva) |
+| **R** | Golpe Carregado | Fogo — Berserk | Chuva de Flechas: R mira, botão esquerdo (ou R) dispara, botão direito cancela | Hakkeyoi — Yokozuna |
+| **F** | — | Fortificar elemento: F e depois a tecla do elemento | — | — |
+| **Esc** | pausa (e volta da pausa) | | | |
 
 A tecla E não é usada. Todas as teclas podem ser trocadas em Configurações → Teclas (clique e aperte a
 nova; se outra ação usava a mesma tecla, ela fica sem). O cursor fica preso durante a luta e solto nos
@@ -149,9 +149,25 @@ outro dedo. Ícones do Arqueiro: arco, três flechas, adaga, salto e chuva de fl
 - **Golem — fortificação elemental:** toque na **gema** e depois na ação do elemento (TERRA, AR, ÁGUA ou FOGO). Esse toque só *ativa* o elemento; ele não usa a habilidade. Ativar e usar continuam sendo ações separadas. A gema correspondente brilha no peito do Golem e aparece uma aura colorida no chão, que é o sinal para o adversário. A habilidade fortificada causa ×1,5 de dano e as outras ×0,75. Tocar de novo no mesmo elemento desativa.
 - **Arqueiro — Chuva de Flechas:** o primeiro toque na chuva entra no modo mira: um disco âmbar no chão mostra a área exata onde as flechas vão cair (o mesmo raio e o mesmo centro do golpe), sob a mira; o segundo toque dispara. No jogo, um círculo vermelho avisa onde as flechas vão cair.
 
+- **Kabuto (Sumotori) — habilidades tiradas das animações do modelo:**
+  - **Tsuppari** (básico, animação *Empurrão de Duas Palmas*): empurrão de palmas, pouco dano, joga o
+    oponente para trás.
+  - **Tachiai** (*Investida Curta*): arrancada curta de ombro e chifre na direção da mira; atordoa um
+    instante. Se errar, fica exposto na recuperação.
+  - **Yorikiri** (*Agarrão Frontal*): agarra pela frente e conduz o oponente andando para a frente; se
+    ele bater num muro ou cobertura, o golpe causa dano extra e atordoa mais. Errar deixa o braço
+    estendido por um tempo.
+  - **Quitina Firme** (*Recuperação de Impacto Lateral*): finca os pés e fecha a carapaça por 1,1 s:
+    recebe 35% do dano e não é empurrado nem atordoado. Se absorveu algum golpe, devolve com um empurrão
+    em volta ao terminar. O Kabuto não tem esquiva; esta é a habilidade de classe dele.
+  - **Hakkeyoi — Yokozuna** (ultimate; *Investida Curta* + *Agarrão Frontal* + *Empurrão*): postura,
+    arrancada longa; no contato agarra, conduz o oponente e termina com o empurrão de palmas. Contra o
+    muro, dano extra.
+  - Pesado: é empurrado menos que os outros (só o Golem é mais pesado).
+
 ## Balanceamento
 
-Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres` e `dados/arqueiro.tres`. Abra o arquivo no Inspector e edite vida, velocidade e, em cada ação, recarga, dano, alcance, preparo, duração, recuperação, raio, atordoamento e lentidão. O comentário de cada kit em `tools/gerar_kits.gd` diz o que o campo `extra` significa em cada ação.
+Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres`, `dados/arqueiro.tres` e `dados/kabuto.tres`. Abra o arquivo no Inspector e edite vida, velocidade e, em cada ação, recarga, dano, alcance, preparo, duração, recuperação, raio, atordoamento e lentidão. O comentário de cada kit em `tools/gerar_kits.gd` diz o que o campo `extra` significa em cada ação.
 
 ## Modelos e o que é provisório
 
@@ -160,6 +176,11 @@ Detalhes em `docs/criterios_visuais.md`.
 - **Pantera:** o corpo, o rosto e o peitoral vêm do seu Blender, agora com rig (`assets/pantera/pantera_cinza_rig.glb`; o original sem rig continua em `assets/pantera/pantera_cinza.glb`). A animação sai do esqueleto, amostrada pelo tempo de cada golpe; rig completo, documentação e testes em `docs/rig/pantera/`. Ombreiras, braçadeiras, cinto, costas, saiote, botas e espada são **provisórios**, feitos em código e presos aos ossos.
 - **Abas vermelhas:** `AbaFrente` e `AbaTras` são malhas independentes, cada uma ligada a uma cadeia própria de 3 ossos (`Quadril → AbaFrente_1..3` e `Quadril → AbaTras_1..3`) dentro do `Skeleton3D` "EsqueletoAbas". Elas já balançam com o movimento.
 - **Golem e Arqueiro:** modelos e animações **provisórios**, feitos em código.
+- **Kabuto:** modelo e as 5 animações vêm do seu Blender (`Modelos/Kabuto/PvPx_Kabutomushi_Animado.glb`).
+  No jogo fica `assets/kabuto/kabuto.glb`, a mesma malha e as mesmas animações sem o segundo rig que
+  vinha duplicado e sem as esferas de forma dos ossos (script em `docs/kabuto/limpar_glb.py`). As ações
+  são amostradas pelo tempo de cada golpe. O modelo não tem animação de andar, morte nem queda: o andar
+  é um gingado de sumô feito nos ossos das pernas e a morte tomba o corpo de costas.
 - **Para trocar um modelo:** substitua a cena `personagens/<nome>/<nome>_visual.tscn` ou aponte o campo *Visual* do `.tres` para a cena nova. O script do modelo pode estender `VisualBase` e tocar um AnimationPlayer em `animar()`.
 
 ## Testes automáticos
@@ -182,11 +203,16 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 140 verificações: seleção das 9 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos três kits, coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), teclado e mouse para cada personagem (sem controles de toque no PC, WASD
+São 163 verificações: seleção das 16 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos quatro kits (no Kabuto: empurrão do Tsuppari, Tachiai acertando e errando, Yorikiri conduzindo e contra o muro, Quitina absorvendo e revidando, ultimate acertando e errando), coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), teclado e mouse para cada personagem (sem controles de toque no PC, WASD
 nas quatro direções da câmera e na diagonal normalizada, giro do mouse de 360°, limites verticais,
 sensibilidade e inversão, as cinco habilidades pelas teclas, a Chuva com R e o botão esquerdo, a
 fortificação do Golem com F, recarga, andar e atacar juntos com o golpe na direção da mira, tecla
-personalizada, nada responde com menu aberto, Esc abre a pausa) e o modo toque ignorando o teclado, fim de partida, revanche e 9 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+personalizada, nada responde com menu aberto, Esc abre a pausa) e o modo toque ignorando o teclado, fim de partida, revanche e 16 partidas completas bot × bot. O último resultado está em `testes/ultimo_resultado.txt`.
+
+Balanço rápido de um personagem (6 partidas bot × bot contra cada um dos outros, com as estatísticas):
+```
+SO_BAL=kabuto N_BAL=6 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
+```
 
 Teste em rede com dois processos na mesma máquina (cada um controlado por um bot):
 ```
