@@ -48,6 +48,7 @@ func desenhar() -> void:
 	if tipo==Tipo.FUMACA and ResourceLoader.exists(arq):
 		var item: Node3D=load(arq).instantiate()
 		add_child(item)
+		preload("res://personagens/tanuki/visual.gd").estilizar(item)
 	else:
 		var visual:=MeshInstance3D.new()
 		var malha:=SphereMesh.new()

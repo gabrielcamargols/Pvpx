@@ -13,6 +13,7 @@ func _ready() -> void:
 	if not ResourceLoader.exists(ASSET):return
 	var modelo: Node3D=load(ASSET).instantiate()
 	add_child(modelo)
+	estilizar(modelo)
 	animador=modelo.find_children("*","AnimationPlayer",true,false)[0]
 	ossos=modelo.find_children("*","Skeleton3D",true,false)[0]
 	for nome in ["Corrida","Guarda"]:animador.get_animation(nome).loop_mode=Animation.LOOP_LINEAR
@@ -46,6 +47,7 @@ func animar(dt: float) -> void:
 		if id!="" and ResourceLoader.exists(arquivo):
 			anexo=load(arquivo).instantiate()
 			add_child(anexo)
+			estilizar(anexo)
 			if id=="Bomba_Invisivel_Colocar":anexo.scale=Vector3.ONE*.70
 	if id!="" and is_instance_valid(anexo):
 		anexo.global_position=encaixe(id)
@@ -60,3 +62,31 @@ func encaixe(id: String) -> Vector3:
 		var osso:=ossos.get_bone_global_pose(ossos.find_bone(nome))
 		return ossos.to_global(osso.origin)
 	return lutador.global_position+Vector3.UP*.90+lutador.frente()*.30
+
+
+
+## Mesmo acabamento dos outros lutadores: cel shading chapado (sem brilho) e contorno escuro,
+## mantendo as cores do Blender. Materiais compartilhados entre os Tanukis e as bombas.
+static var _mats_estilo := {}
+
+static func estilizar(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if not (m is BaseMaterial3D):
+				continue
+			if not _mats_estilo.has(m):
+				var nm := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+				nm.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				nm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				nm.roughness = 1.0
+				nm.metallic = 0.0
+				nm.normal_enabled = false
+				var nome := m.resource_name
+				if not (nome.begins_with("Olhos") or nome.begins_with("Lentes")):
+					nm.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.015)
+				_mats_estilo[m] = nm
+			mi.set_surface_override_material(i, _mats_estilo[m])
+	for c in n.get_children():
+		estilizar(c)
