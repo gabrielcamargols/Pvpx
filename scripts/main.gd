@@ -228,7 +228,7 @@ func _tela_menu() -> void:
 	faixa.anchor_right = 0.58
 	faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(faixa)
-	# coluna da esquerda: logo + Jogar (maior, vermelho) + Personagens
+	# coluna da esquerda: logo + Jogar (maior, vermelho) + Jogar com um amigo
 	var col := VBoxContainer.new()
 	col.anchor_top = 0.5
 	col.anchor_bottom = 0.5
@@ -250,11 +250,9 @@ func _tela_menu() -> void:
 	var esp := Control.new()
 	esp.custom_minimum_size = Vector2(0, 24)
 	col.add_child(esp)
-	var jogar := _botao(col, "Jogar", _iniciar_local, 470, true, 50, 104)
+	# Jogar abre a escolha de personagens (seu e do oponente) antes da luta
+	var jogar := _botao(col, "Jogar", func(): _contexto = "treino"; _tela_selecao(), 470, true, 50, 104)
 	jogar.name = "Jogar"
-	var pers := _botao(col, "Personagens", func(): _contexto = "treino"; _tela_selecao(), 430, false, 34, 82)
-	pers.name = "Personagens"
-	pers.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var amigo := _botao(col, "Jogar com um amigo", _tela_amigo, 330, false, 21, 54)
 	amigo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if OS.has_feature("web"):
