@@ -23,6 +23,7 @@ var corpo: Node3D
 var modelo: Node3D
 var braco_espada: Node3D
 var espada: Node3D
+const LAMINA_NO_OSSO := Vector3(0.587, 0.48, 0.653)   # direção da lâmina em Arma.R (corpo: cima e um pouco para a direita)
 var brilho: MeshInstance3D
 var esqueleto: Skeleton3D          # abas (cadeias próprias)
 var _ossos := {}
@@ -66,6 +67,9 @@ func _ready() -> void:
 	_abas(corpo)
 	braco_espada = _anexo("Arma.R")
 	espada = pivo(braco_espada, "Espada_PROVISORIA", Vector3.ZERO)   # punho no soquete; lâmina ao longo do osso
+	# na guarda a lâmina sai do punho (mão direita, Arma.R) para cima, ao lado do corpo direito, e não à frente do rosto.
+	# Vetor no espaço do osso Arma.R, medido na pose Guarda (ver LEIA-ME da Pantera).
+	espada.basis = Basis(Quaternion(Vector3.UP, LAMINA_NO_OSSO.normalized()))
 	_espada(espada)
 	_prender_armadura(arm)
 	var anexo_q := _anexo("Quadril")
