@@ -172,7 +172,7 @@ outro dedo. Ícones do Arqueiro: arco, três flechas, adaga, salto e chuva de fl
   `docs/tanuki/Revisao_Ultimate_R.md`): Tiro Básico (botão esquerdo), Bomba de Fumaça (botão direito),
   Tiro Ricochete (Q), Dash Curto (Shift) e **Bomba Invisível** (R no PC, botão de ultimate no toque):
   o Tanuki planta a bomba com a mão esquerda no chão ao lado; ela fica invisível e explode quando o
-  rival pisa nela (16 de dano e empurrão). A tecla E continua sem uso. O Tanuki está na seleção do
+  rival pisa nela (16 de dano e empurrão). A tecla E continua sem uso. Velocidade 5,6 (o pacote vinha com 1,5; a corrida acelera a animação até 3,6×). O Tanuki está na seleção do
   Treino e da sala, mas fora de `Jogo.ORDEM` (o bot ainda não sabe jogar com ele, e as partidas bot × bot
   dos testes não o incluem). Testes do personagem: `testes/tanuki_revisao.tscn` (33 verificações,
   aceita `-- hz=30|60|120`); demonstração: `testes/tanuki_demo.tscn`; rede: `testes/tanuki_rede.tscn`.
