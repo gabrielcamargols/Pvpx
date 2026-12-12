@@ -146,6 +146,7 @@ func _apertar(b: int) -> void:
 func preencher(e: Lutador.Entrada, p: Partida) -> void:
 	e.mover = _movimento()
 	e.yaw_camera = p.cam_yaw
+	if p.lutador_local().kit.id=="tanuki":e.mira=p.ponto_da_mira()
 	e.yaw_mira = p.yaw_da_mira()     # mira fixa no centro da tela
 	var l := p.lutador_local()
 	if mirando_chuva or (_pendente & (1 << ULTIMATE) and l.kit.id == "arqueiro"):

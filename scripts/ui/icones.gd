@@ -4,6 +4,7 @@ extends RefCounted
 ## Coordenadas em -1..1, escaladas para o tamanho pedido. Pontas e junções arredondadas.
 
 const KIT := {
+	"tanuki": ["estilingue", "fumaca", "ricochete", "dash", "bomba"],
 	"pantera": ["espada", "investida", "cabo", "esquiva", "golpe_carregado"],
 	"golem": ["soco", "terra", "ar", "agua", "fogo"],
 	"arqueiro": ["arco", "tres_flechas", "adaga", "salto", "chuva"],
@@ -159,6 +160,41 @@ static func desenhar(ci: CanvasItem, nome: String, c: Vector2, tam: float, cor: 
 			_l(ci, c, s, [[-0.8, 0.45], [0.8, 0.45]], cor, w * 1.2)
 			_l(ci, c, s, [[-0.2, 0.45], [-0.3, 0.88]], cor, w * 0.8)
 			_l(ci, c, s, [[0.2, 0.45], [0.3, 0.88]], cor, w * 0.8)
+		"estilingue":
+			# forquilha do estilingue com o elástico puxado e a pedra
+			_l(ci, c, s, [[0.0, 0.85], [0.0, 0.05]], cor, w * 1.2)
+			_l(ci, c, s, [[0.0, 0.05], [-0.42, -0.7]], cor, w * 1.1)
+			_l(ci, c, s, [[0.0, 0.05], [0.42, -0.7]], cor, w * 1.1)
+			_l(ci, c, s, [[-0.42, -0.62], [0.0, 0.55], [0.42, -0.62]], cor, w * 0.55)
+			ci.draw_circle(c + Vector2(0.0, 0.55) * s, 0.14 * s, cor)
+		"fumaca":
+			# nuvem de fumaça: três bolhas sobre a cápsula
+			_arco(ci, c, s, Vector2(-0.35, -0.05), 0.33, 120, 300, cor, w)
+			_arco(ci, c, s, Vector2(0.05, -0.32), 0.38, 190, 350, cor, w)
+			_arco(ci, c, s, Vector2(0.42, -0.02), 0.32, 240, 420, cor, w)
+			_l(ci, c, s, [[-0.62, 0.22], [0.68, 0.22]], cor, w)
+			_l(ci, c, s, [[-0.2, 0.55], [0.2, 0.55], [0.2, 0.85], [-0.2, 0.85]], cor, w * 0.8, true)
+		"ricochete":
+			# trajeto que bate na parede e volta
+			_l(ci, c, s, [[-0.85, 0.7], [0.55, -0.15], [-0.35, -0.75]], cor, w)
+			_l(ci, c, s, [[0.75, -0.9], [0.75, 0.9]], cor, w * 1.2)
+			_l(ci, c, s, [[-0.35, -0.75], [-0.05, -0.75]], cor, w * 0.8)
+			_l(ci, c, s, [[-0.35, -0.75], [-0.22, -0.48]], cor, w * 0.8)
+			ci.draw_circle(c + Vector2(-0.85, 0.7) * s, 0.13 * s, cor)
+		"dash":
+			# passo rápido: seta curta com rastros
+			_l(ci, c, s, [[-0.1, -0.55], [0.45, 0.0], [-0.1, 0.55]], cor, w * 1.2)
+			_l(ci, c, s, [[-0.85, 0.0], [0.4, 0.0]], cor, w * 1.2)
+			_l(ci, c, s, [[-0.85, -0.35], [-0.4, -0.35]], cor, w * 0.6)
+			_l(ci, c, s, [[-0.85, 0.35], [-0.4, 0.35]], cor, w * 0.6)
+		"bomba":
+			# disco da bomba no chão, com a mão por cima e o aviso tracejado
+			_l(ci, c, s, [[-0.62, 0.45], [0.62, 0.45], [0.48, 0.72], [-0.48, 0.72]], cor, w, true)
+			_l(ci, c, s, [[-0.25, 0.45], [-0.18, 0.25], [0.18, 0.25], [0.25, 0.45]], cor, w * 0.8)
+			_l(ci, c, s, [[-0.45, -0.1], [-0.45, -0.55], [-0.15, -0.75], [0.15, -0.75], [0.35, -0.55], [0.35, -0.1]], cor, w * 0.9)
+			_l(ci, c, s, [[-0.45, -0.1], [-0.05, 0.08], [0.35, -0.1]], cor, w * 0.9)
+			for dx in [-0.85, 0.85]:
+				_l(ci, c, s, [[dx, 0.2], [dx, 0.4]], cor, w * 0.6)
 		"gema":
 			_l(ci, c, s, [[-0.75, -0.25], [-0.4, -0.7], [0.4, -0.7], [0.75, -0.25], [0.0, 0.8]], cor, w, true)
 			_l(ci, c, s, [[-0.75, -0.25], [0.75, -0.25]], cor, w * 0.6)

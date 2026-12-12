@@ -5,6 +5,7 @@ extends Node
 ## Trocou o modelo de um personagem? O retrato acompanha sozinho.
 
 const ENQUADRE := {
+	"tanuki": [.98, 1.22, 33.0],
 	# [altura do ponto de foco, distância da câmera, campo de visão]
 	"pantera": [1.42, 1.25, 30.0],
 	"golem": [1.95, 3.3, 34.0],

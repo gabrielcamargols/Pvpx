@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## No cliente de rede, o estado chega pronto por snapshot e só o visual é atualizado.
 
 signal morreu(quem: Lutador)
+signal objeto_tanuki(no: Node3D)
 
 const GRAVIDADE := 24.0
 const BIT_FORTIFICAR := 5   # bits 5..8 = fortificar elemento 1..4 (Golem)
@@ -41,6 +42,9 @@ var morto := false
 var yaw := 0.0
 var entrada := Entrada.new()
 var velocidade_vis := 0.0    # 0..1, para animação
+var impulso_radial := Vector3.ZERO
+var pes_inicio_passo := Vector3.ZERO
+var apoiado_inicio_passo := false
 var no_ar := false
 var estatisticas := {"acoes": {}, "acertos": {}}
 
@@ -75,6 +79,7 @@ func reiniciar(pos: Vector3, y: float) -> void:
 	yaw = y
 	rotation.y = y
 	vida = kit.vida
+	impulso_radial = Vector3.ZERO
 	for i in cd.size():
 		cd[i] = 0.0
 	cd_fortificar = 0.0
@@ -120,6 +125,8 @@ func _hab_da_acao() -> Habilidade:
 # ------------------------------------------------------------------ simulação
 
 func simular(dt: float) -> void:
+	pes_inicio_passo = global_position
+	apoiado_inicio_passo = is_on_floor() and agarrado_por == null
 	cd_fortificar = maxf(0.0, cd_fortificar - dt)
 	for i in cd.size():
 		cd[i] = maxf(0.0, cd[i] - dt)
@@ -130,6 +137,7 @@ func simular(dt: float) -> void:
 	entrada.pressionado = 0
 
 	if agarrado_por != null:
+		if acao == "Bomba_Invisivel_Colocar": terminar_acao()
 		velocity = Vector3.ZERO
 		return   # quem agarrou controla a posição
 	if morto:
@@ -162,6 +170,11 @@ func simular(dt: float) -> void:
 
 
 func _gravidade_e_mover(dt: float) -> void:
+	# O empurrão radial também desloca um alvo que entrou correndo contra a bomba.
+	if not impulso_radial.is_zero_approx():
+		var rumo := impulso_radial.normalized()
+		velocity += rumo * maxf(0., impulso_radial.length() - velocity.dot(rumo))
+		impulso_radial = impulso_radial.move_toward(Vector3.ZERO, 54. * dt)
 	if not is_on_floor():
 		velocity.y -= GRAVIDADE * dt
 	elif velocity.y < 0.0:
@@ -246,8 +259,24 @@ func tentar(i: int) -> bool:
 	var h := kit.hab(i)
 	if h == null or cd[i] > 0.0 or acao != "":
 		return false
+	if kit.id=="tanuki" and i==3 and not is_on_floor():return false
+	if kit.id == "tanuki" and i == 4 and preload("res://personagens/tanuki/armadilha.gd").piso_valido(self) == null: return false
 	cd[i] = h.recarga
 	match kit.id:
+		"tanuki":
+			_iniciar(h.nome,i)
+			velocity.x=0.0
+			velocity.z=0.0
+			if i==3:
+				var d:=_dir_entrada()
+				if d.length_squared()<.01:d=frente()
+				dados["dir"]=d.normalized()
+				yaw=atan2(-d.x,-d.z)
+			elif i == 4:
+				fase = "plantando"
+			else:
+				_mirar_camera()
+			rotation.y=yaw
 		"pantera":
 			match i:
 				0: _mirar_camera(); _iniciar("espada", i)
@@ -364,7 +393,47 @@ func dist_oponente() -> float:
 	return d.length() - oponente.kit.raio - kit.raio
 
 
+func _tick_tanuki(dt: float) -> void:
+	var i:=int(dados["i"])
+	var h:=kit.hab(i)
+	var fim: float=[13.,31.,31.,11.,18.][i]/30.
+	if i==3:
+		# Deslocamento integrado pela janela do clipe. Ao tocar sólido, trava até a freada.
+		var ta:=clampf((acao_t-dt-h.preparo)/.20,0.,1.)
+		var tb:=clampf((acao_t-h.preparo)/.20,0.,1.)
+		if tb>ta and not dados.get("travou",false) and impulso_radial.is_zero_approx():
+			var colisao:=move_and_collide(Vector3(dados["dir"])*h.alcance*(pow(1.0-ta,1.5)-pow(1.0-tb,1.5)))
+			if colisao:dados["travou"]=true
+	elif i == 4:
+		if acao_t + .000001 >= h.preparo and not dados.get("soltou",false):
+			dados["soltou"] = true
+			var ponto = preload("res://personagens/tanuki/armadilha.gd").piso_valido(self)
+			if ponto == null:
+				terminar_acao()
+				return
+			var bomba := preload("res://personagens/tanuki/armadilha.gd").new()
+			partida.add_child(bomba)
+			bomba.add_to_group("objetos_tanuki")
+			objeto_tanuki.emit(bomba)
+			bomba.armar(self,ponto)
+			fase = "recuperacao"
+	elif acao_t+.000001>=h.preparo and not dados.get("soltou",false):
+		dados["soltou"]=true
+		var origem: Vector3=visual.call("ponto_soltura",acao)
+		var mira:=origem+frente()*h.alcance
+		if entrada.mira!=Vector3.ZERO:mira=entrada.mira
+		var proj:=preload("res://personagens/tanuki/objeto.gd").new()
+		partida.add_child(proj)
+		proj.add_to_group("objetos_tanuki")
+		proj.iniciar(self,i,origem,mira)
+		objeto_tanuki.emit(proj)
+	if acao_t+.000001>=fim:terminar_acao()
+
+
 func _tick_acao(dt: float) -> void:
+	if kit.id=="tanuki":
+		_tick_tanuki(dt)
+		return
 	var h := _hab_da_acao()
 	var t := acao_t
 	match acao:
@@ -714,9 +783,13 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 	hit_t = 0.15
 	partida.evento("dano", {"quem": indice, "q": q, "pos": centro() + Vector3.UP * 0.8})
 	if efeitos.has("empurrao") and agarrado_por == null:
+		if acao == "Bomba_Invisivel_Colocar": terminar_acao()
 		var e: Vector3 = efeitos["empurrao"]
 		var massa := 0.45 if kit.id == "golem" else (0.6 if kit.id == "kabuto" else 1.0)
-		velocity += e * massa
+		if efeitos.get("radial",false):
+			impulso_radial = e * massa
+		else:
+			velocity += e * massa
 	if efeitos.has("atordoar") and float(efeitos["atordoar"]) > 0.0:
 		var at := float(efeitos["atordoar"])
 		if acao == "fogo":
@@ -742,7 +815,7 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 func estado() -> Array:
 	return [global_position, yaw, vida, acao, acao_t, fase, cd.duplicate(), cd_fortificar, elemento,
 		atordoado_t, lento_t, bonus_t, hit_t, morto, velocidade_vis, no_ar, agarrado_por != null,
-		dados.get("mira", Vector3.ZERO)]
+		dados.get("mira", Vector3.ZERO), bool(dados.get("soltou", false))]
 
 
 func aplicar_estado(s: Array, dt: float) -> void:
@@ -767,6 +840,8 @@ func aplicar_estado(s: Array, dt: float) -> void:
 		dados["mira"] = s[17]
 	# fase "agarrado" só serve para o visual
 	dados["agarrado"] = s[16]
+	if kit.id == "tanuki" and s.size() > 18:
+		dados["soltou"] = s[18]
 	if acao != "":
 		for i in range(5):
 			if kit.hab(i) and _nome_acao_indice(i) == acao:
@@ -774,6 +849,8 @@ func aplicar_estado(s: Array, dt: float) -> void:
 
 
 func _nome_acao_indice(i: int) -> String:
+	if kit.id == "tanuki":
+		return kit.hab(i).nome
 	var nomes := {
 		"pantera": ["espada", "investida", "cabo", "esquiva", "ultimate"],
 		"golem": ["soco", "terra", "ar", "agua", "fogo"],

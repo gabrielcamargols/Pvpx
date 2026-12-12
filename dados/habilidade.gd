@@ -18,3 +18,6 @@ extends Resource
 @export var lentidao := 0.0              ## 0..1 (fração da velocidade perdida)
 @export var lentidao_duracao := 0.0
 @export var extra := 0.0                 ## parâmetro específico (ver comentário no kit)
+
+@export_group("Lançamento em arco")
+@export var altura_arco := 0.30  ## Elevação adicional sobre o trajeto entre saída e pouso, em metros.

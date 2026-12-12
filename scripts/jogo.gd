@@ -9,6 +9,8 @@ signal revanche_rede
 const PORTA := 7777
 const ORDEM := ["pantera", "golem", "arqueiro", "kabuto"]
 
+const ELENCO_JOGAVEL := ORDEM + ["tanuki"]
+
 var kits := {}
 var args := {}
 var em_rede := false
@@ -163,7 +165,7 @@ func definir_video(janela: String, res: Vector2i) -> void:
 
 func _ready() -> void:
 	carregar_config()
-	for id in ORDEM:
+	for id in ELENCO_JOGAVEL:
 		kits[id] = load("res://dados/%s.tres" % id)
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1)
@@ -191,9 +193,10 @@ func kit(id: String) -> Kit:
 
 # ------------------------------------------------------------------ rede
 
-func criar_sala() -> Error:
+func criar_sala(endereco_local: String = "*") -> Error:
 	sair()
 	var peer := ENetMultiplayerPeer.new()
+	peer.set_bind_ip(endereco_local)
 	var e := peer.create_server(int(args.get("porta", PORTA)), 1)
 	if e != OK:
 		return e
@@ -274,7 +277,7 @@ func escolher(id: String) -> void:
 
 @rpc("any_peer", "reliable")
 func _escolher_remoto(id: String) -> void:
-	if sou_host and id in ORDEM:
+	if sou_host and id in ELENCO_JOGAVEL:
 		escolhas[1] = id
 		_lobby.rpc(escolhas)
 		lobby_mudou.emit()

@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_hab"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_kit"]
+[ext_resource type="PackedScene" path="res://personagens/tanuki/visual.tscn" id="3_vis"]
+
+[sub_resource type="Resource" id="basico"]
+script = ExtResource("1_hab")
+nome = "Tiro_Basico"
+icone = "TIRO"
+recarga = 0.6000000
+dano = 7.0000000
+alcance = 14.0000000
+velocidade = 14.0000000
+raio = 0.0000000
+preparo = 0.2000000
+duracao = 0.0000000
+extra = 0.0000000
+
+[sub_resource type="Resource" id="h1"]
+script = ExtResource("1_hab")
+nome = "Bomba_Fumaca"
+icone = "FUMAÇA"
+recarga = 5.0000000
+dano = 0.0000000
+alcance = 1.0300000
+velocidade = 2.3000000
+raio = 1.8000000
+preparo = 0.5333333
+duracao = 3.2000000
+extra = 0.0000000
+
+[sub_resource type="Resource" id="h2"]
+script = ExtResource("1_hab")
+nome = "Tiro_Ricochete"
+icone = "TABELA"
+recarga = 3.0000000
+dano = 12.0000000
+alcance = 18.0000000
+velocidade = 11.0000000
+raio = 0.0000000
+preparo = 0.4666667
+duracao = 0.0000000
+extra = 0.0000000
+
+[sub_resource type="Resource" id="h3"]
+script = ExtResource("1_hab")
+nome = "Dash_Curto"
+icone = "DASH"
+recarga = 2.0000000
+dano = 0.0000000
+alcance = 1.1000000
+velocidade = 0.0000000
+raio = 0.0000000
+preparo = 0.0666667
+duracao = 0.0000000
+extra = 0.0000000
+
+[sub_resource type="Resource" id="h4"]
+script = ExtResource("1_hab")
+nome = "Bomba_Invisivel_Colocar"
+icone = "BOMBA"
+recarga = 7.0000000
+dano = 16.0000000
+alcance = 0.46089587
+raio = 0.1500000
+preparo = 0.3000000
+duracao = 0.0000000
+extra = 9.0000000
+
+[resource]
+script = ExtResource("2_kit")
+id = "tanuki"
+nome = "Tanuki"
+classe = "Atirador"
+vida = 90.0
+velocidade = 1.5
+raio = 0.32
+altura = 1.251
+visual = ExtResource("3_vis")
+cor_hud = Color(0.28, 0.49, 0.52, 1)
+basico = SubResource("basico")
+h1 = SubResource("h1")
+h2 = SubResource("h2")
+h3 = SubResource("h3")
+h4 = SubResource("h4")

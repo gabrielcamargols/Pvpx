@@ -7,6 +7,7 @@ extends Node
 ##   --sair-apos=SEG  --resultado=arquivo.json  --captura=arquivo.png --captura-em=SEG
 
 const DESCRICOES := {
+	"tanuki": "Estilingue, fumaça e uma armadilha que reage à pisada do rival.",
 	"pantera": "Corpo a corpo equilibrado. Investida longa, cabo que atordoa, esquiva lateral e golpe carregado.",
 	"golem": "Tanque pesado, sem esquiva. Agarra (Terra), gira (Ar), onda lenta (Água) e Berserk (Fogo). Fortifique um elemento.",
 	"arqueiro": "Ágil, à distância. Flecha precisa, disparo triplo, adaga, salto longo e Chuva de Flechas.",
@@ -613,10 +614,11 @@ func _cartao(pai: Control, id: String, selecionado: bool, ao_clicar: Callable, l
 	ret.custom_minimum_size = Vector2(0, 126)
 	ret.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ret)
-	var n := _rotulo(v, k.nome, 26, TemaUI.AMBAR if selecionado else TemaUI.CREME)
+	var estreito := largura < 260      # cinco ou mais personagens lado a lado
+	var n := _rotulo(v, k.nome, 23 if estreito else 26, TemaUI.AMBAR if selecionado else TemaUI.CREME)
 	n.add_theme_font_override("font", TemaUI.fonte_titulo())
-	_rotulo(v, "%s · Vida %d" % [k.classe, k.vida], 18, TemaUI.CREME.darkened(0.15))
-	var d := _rotulo(v, DESCRICOES[id], 16, TemaUI.CREME.darkened(0.1))
+	_rotulo(v, "%s · Vida %d" % [k.classe, k.vida], 16 if estreito else 18, TemaUI.CREME.darkened(0.15))
+	var d := _rotulo(v, DESCRICOES[id], 14 if estreito else 16, TemaUI.CREME.darkened(0.1))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size = Vector2(largura - 34, 0)
 	d.add_theme_constant_override("outline_size", 0)
@@ -630,8 +632,9 @@ func _tela_selecao() -> void:
 	h.add_theme_constant_override("separation", 16)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
-	for id in Jogo.ORDEM:
-		_cartao(h, id, escolha[0] == id, func(): escolha[0] = id; _tela_selecao())
+	var larg_cartao := mini(286, int((1210.0 - 16.0 * (Jogo.ELENCO_JOGAVEL.size() - 1)) / Jogo.ELENCO_JOGAVEL.size()))
+	for id in Jogo.ELENCO_JOGAVEL:
+		_cartao(h, id, escolha[0] == id, func(): escolha[0] = id; _tela_selecao(), larg_cartao)
 	var h2 := HBoxContainer.new()
 	h2.alignment = BoxContainer.ALIGNMENT_CENTER
 	h2.add_theme_constant_override("separation", 10)
@@ -701,8 +704,8 @@ func _tela_sala() -> void:
 	h.add_theme_constant_override("separation", 16)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
-	for id in Jogo.ORDEM:
-		_cartao(h, id, Jogo.escolhas[eu] == id, func(): Jogo.escolher(id), 250)
+	for id in Jogo.ELENCO_JOGAVEL:
+		_cartao(h, id, Jogo.escolhas[eu] == id, func(): Jogo.escolher(id), 210)
 	var outro: String = Jogo.escolhas[1 - eu]
 	var conectado := Jogo.tem_convidado() if Jogo.sou_host else Jogo.conectado()
 	_rotulo(v, ("Amigo escolheu: " + Jogo.kit(outro).nome) if outro != "" else ("Aguardando o amigo escolher..." if conectado else "Aguardando conexão..."), 22)
@@ -903,7 +906,7 @@ func _vitrine(vista: String) -> void:
 	partida.iniciar({"modo": "teste", "kits": ["pantera", "golem"], "local_idx": 0, "bots": [false, false]})
 	# todos os personagens lado a lado (dois da partida + os demais como extras)
 	var ls := [partida.lutadores[0], partida.lutadores[1]]
-	for id in Jogo.ORDEM.slice(2):
+	for id in Jogo.ELENCO_JOGAVEL.slice(2):
 		var extra := Lutador.new()
 		extra.configurar(Jogo.kit(id), 1, partida)
 		partida.add_child(extra)

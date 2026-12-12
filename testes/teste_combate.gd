@@ -342,15 +342,16 @@ func _rodar() -> void:
 		get_tree().quit()
 		return
 	print("== Seleção e início ==")
-	ok("os quatro kits carregados", Jogo.kits.size() == 4 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null and Jogo.kit("kabuto") != null)
+	ok("os cinco kits locais carregados", Jogo.kit("tanuki") != null and Jogo.kits.size() == 5 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null and Jogo.kit("kabuto") != null)
 	var combos := 0
-	for a in Jogo.ORDEM:
-		for b in Jogo.ORDEM:
+	var elenco_local: Array = Jogo.ORDEM + ["tanuki"]
+	for a in elenco_local:
+		for b in elenco_local:
 			await nova(a, b)
 			await frames(10)
 			if partida.lutadores.size() == 2 and partida.lutadores[0].kit.id == a and partida.lutadores[1].kit.id == b and not partida.acabou:
 				combos += 1
-	var n_comb := Jogo.ORDEM.size() * Jogo.ORDEM.size()
+	var n_comb := elenco_local.size() * elenco_local.size()
 	ok("as %d combinações iniciam a partida" % n_comb, combos == n_comb, "%d/%d" % [combos, n_comb])
 
 	print("== Colisões ==")
