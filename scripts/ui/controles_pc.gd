@@ -61,16 +61,14 @@ func _input(ev: InputEvent) -> void:
 	if not _ativo():
 		return
 	if ev is InputEventMouseMotion:
-		if _preso():
-			girar_mouse((ev as InputEventMouseMotion).screen_relative)
+		# a câmera segue o mouse mesmo antes de o navegador prender o cursor: a luta começa sem clique
+		girar_mouse((ev as InputEventMouseMotion).screen_relative)
 		return
 	if _bloqueio > 0.0:
 		return
-	# navegador: o cursor só é preso a partir de um clique; esse clique não ataca
+	# navegador que ainda não prendeu o cursor: o clique prende e também vale como golpe
 	if ev is InputEventMouseButton and ev.pressed and not _preso():
 		_prender_cursor()
-		get_viewport().set_input_as_handled()
-		return
 	if ev.is_echo():
 		return
 	if ev.is_action_pressed("pausa"):
@@ -134,7 +132,7 @@ func _atualizar(_dt: float) -> void:
 		_capturou = false
 	_quer_captura = quer and not preso
 	# segurar o botão do ataque básico continua atacando quando a recarga acaba
-	if quer and preso and not mirando_chuva and not modo_elemento and Input.is_action_pressed("ataque_basico"):
+	if quer and not mirando_chuva and not modo_elemento and Input.is_action_pressed("ataque_basico"):
 		var l := partida.lutador_local()
 		if l.cd[BASICO] <= 0.0 and l.acao == "" and not l.morto:
 			_pendente |= 1 << BASICO
@@ -218,13 +216,6 @@ func _draw() -> void:
 		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, vr.position.y - 44.0 * s), Vector2(w, 32.0 * s))
 		TemaUI.painel(self, r, Color(TemaUI.GRAFITE, 0.88), TemaUI.AMBAR, 2.0 * s, 8.0 * s, false)
 		TemaUI.texto(self, r.get_center(), dica, tam, TemaUI.CREME)
-	if _quer_captura:
-		var txt := "Clique para jogar"
-		var tam2 := int(22.0 * s)
-		var w2 := TemaUI.largura_texto(txt, tam2) + 48.0 * s
-		var r2 := Rect2(Vector2(size.x * 0.5 - w2 * 0.5, size.y * 0.5 + 46.0 * s), Vector2(w2, 46.0 * s))
-		TemaUI.painel(self, r2, Color(TemaUI.GRAFITE, 0.92), TemaUI.CREME, 2.5 * s, 10.0 * s)
-		TemaUI.texto(self, r2.get_center(), txt, tam2, TemaUI.CREME)
 
 
 ## Centro de cima: modo e relógio da luta, e a tecla da pausa.

@@ -761,6 +761,10 @@ func _criar_hud(controla: bool) -> void:
 	controles.sair_pedido.connect(_tela_pausa)
 	if controla:
 		partida.controles = controles
+		# PC: prende o cursor já no clique de "Lutar"/"Revanche" (o navegador só deixa prender
+		# a partir de um gesto do jogador), então a luta começa sem clicar na arena
+		if controles is ControlesPC:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Trocou o modo nas configurações no meio da luta: troca a HUD na hora.
