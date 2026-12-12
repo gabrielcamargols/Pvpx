@@ -1,3 +1,4 @@
+class_name ObjetoTanuki
 extends Node3D
 ## A autoridade simula contato. No convidado o projétil reproduz o voo até o próximo evento.
 signal evento(tipo: String, ponto: Vector3)
@@ -126,11 +127,46 @@ func avancar_arco(dt: float) -> void:
 	dono.partida.evento("tanuki_fumaca", {"pos":global_position, "raio":h.raio, "duracao":h.duracao})
 	sumir()
 
+## Volume da nuvem: uma esfera de raio `raio` cujo centro fica FUMACA_ALTURA acima do ponto de queda.
+## O efeito visual usa o mesmo raio (escala raio/1.8), e a regra de ocultação usa a mesma esfera.
+const FUMACA_ALTURA := 0.9
+
+
+## Nuvens ativas (o nó sai do grupo ao terminar a duração).
+static func nuvens() -> Array:
+	var arvore := Engine.get_main_loop() as SceneTree
+	if arvore == null:
+		return []
+	return arvore.get_nodes_in_group("fumaca_tanuki")
+
+
+## Verdadeiro se alguma nuvem cruza o segmento entre a e b (centros dos lutadores).
+## Usada pela IA de combate, pela mira vermelha e pelos indicadores de quem está na fumaça.
+static func bloqueia(a: Vector3, b: Vector3) -> bool:
+	for n in nuvens():
+		var c: Node3D = n
+		if not c.has_meta("raio"):
+			continue
+		var centro := c.global_position + Vector3.UP * FUMACA_ALTURA
+		if distancia_ao_segmento(centro, a, b) <= float(c.get_meta("raio")):
+			return true
+	return false
+
+
+static func distancia_ao_segmento(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var k := 0.0
+	if ab.length_squared() > 1e-9:
+		k = clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * k)
+
+
 static func criar_fumaca(pai: Node3D, ponto: Vector3, raio_efeito: float, duracao: float) -> void:
 	var efeito:=Node3D.new()
 	pai.add_child(efeito)
 	efeito.add_to_group("fumaca_tanuki")
 	efeito.add_to_group("objetos_tanuki")
+	efeito.set_meta("raio", raio_efeito)
 	efeito.global_position=ponto
 	efeito.scale=Vector3.ONE*raio_efeito/1.8
 	var arquivo:="res://personagens/tanuki/Nuvem.glb"

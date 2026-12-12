@@ -13,6 +13,7 @@ var _telemetria: bool = Jogo.args.has("telemetria")
 var _log_acao := ""
 var _log_fase := ""
 var mira_no_oponente := false   # o centro da tela está sobre o oponente (HUD pinta a mira)
+var fumaca_entre := false       # a nuvem da Bomba de Fumaça bloqueia a visão entre os dois. Decidido no anfitrião.
 const ALCANCE_MIRA := 60.0      # m: até onde o raio do centro da tela procura o alvo da mira
 
 var modo := "local"
@@ -191,7 +192,7 @@ func ponto_da_mira() -> Vector3:
 	var de := origem + fw * ate_pers
 	var q := PhysicsRayQueryParameters3D.create(de, de + fw * ALCANCE_MIRA, 1 | 2, [l.get_rid()])
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	mira_no_oponente = not r.is_empty() and r["collider"] is Lutador
+	mira_no_oponente = not r.is_empty() and r["collider"] is Lutador and not fumaca_entre
 	return r["position"] if not r.is_empty() else de + fw * ALCANCE_MIRA
 
 
@@ -270,6 +271,8 @@ func _physics_process(dt: float) -> void:
 			l.entrada.mover = Vector2.ZERO
 			l.simular(dt)
 	_simular_proj(dt)
+	if modo != "cliente" and lutadores.size() == 2:
+		fumaca_entre = ObjetoTanuki.bloqueia(lutadores[0].centro(), lutadores[1].centro())
 	if _telemetria:
 		_log_mira()
 	if modo == "host" and _frame % SNAP_A_CADA == 0 and Jogo.conectado():
@@ -279,7 +282,8 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	_atualizar_camera(dt)
 	for i in lutadores.size():
-		_atualizar_indicadores(lutadores[i], _indicadores[i], dt)
+		# indicadores do oponente (marca e nome) somem enquanto a fumaça bloqueia a visão entre os dois
+		_atualizar_indicadores(lutadores[i], _indicadores[i], dt, i != local_idx and fumaca_entre)
 	if modo == "cliente":
 		for p in _nos_proj.values():
 			pass
@@ -703,24 +707,25 @@ func _criar_indicadores(l: Lutador) -> Dictionary:
 	return ind
 
 
-func _atualizar_indicadores(l: Lutador, ind: Dictionary, _dt: float) -> void:
+func _atualizar_indicadores(l: Lutador, ind: Dictionary, _dt: float, oculto := false) -> void:
 	if ind.is_empty():
 		return
 	var topo := l.global_position + Vector3.UP * (l.kit.altura + 0.45)
 	var est: Node3D = ind["estrelas"]
-	est.visible = l.atordoado_t > 0.0 and not l.morto
+	est.visible = l.atordoado_t > 0.0 and not l.morto and not oculto
 	est.global_position = topo
 	est.rotation.y = tempo * 6.0
 	var anel: MeshInstance3D = ind["anel"]
 	anel.global_position = l.global_position + Vector3.UP * 0.06
 	anel.scale = Vector3.ONE * (l.kit.raio + 0.45)
-	anel.visible = (l.lento_t > 0.0 or l.bonus_t > 0.0) and not l.morto
+	anel.visible = (l.lento_t > 0.0 or l.bonus_t > 0.0) and not l.morto and not oculto
 	(anel.material_override as StandardMaterial3D).albedo_color = Color(0.3, 0.7, 1.0, 0.75) if l.lento_t > 0.0 else Color(0.4, 1.0, 0.4, 0.75)
 	var marca: MeshInstance3D = ind["marca"]
 	marca.global_position = l.global_position + Vector3.UP * 0.04
 	marca.scale = Vector3.ONE * (l.kit.raio + 0.25)
-	marca.visible = not l.morto
+	marca.visible = not l.morto and not oculto
 	var lb: Label3D = ind["texto"]
+	lb.visible = not oculto and not l.morto
 	lb.global_position = topo + Vector3.UP * 0.35
 	var txt := ""
 	if l.acao == "investida" and l.fase == "recuperando":
@@ -746,7 +751,7 @@ func _montar_snapshot() -> Array:
 			"flecha": ps.append([p["id"], 0, p["pos"], p["vel"]])
 			"onda": ps.append([p["id"], 1, p["pos"], p["dir"], p["largura"]])
 			"chuva": ps.append([p["id"], 2, p["pos"], p["raio"], p["t"], p["aviso"]])
-	return [lutadores[0].estado(), lutadores[1].estado(), ps, acabou, vencedor]
+	return [lutadores[0].estado(), lutadores[1].estado(), ps, acabou, vencedor, fumaca_entre]
 
 
 @rpc("authority", "unreliable_ordered")
@@ -756,6 +761,8 @@ func _snapshot(s: Array) -> void:
 	var dt := get_physics_process_delta_time() * SNAP_A_CADA
 	lutadores[0].aplicar_estado(s[0], dt)
 	lutadores[1].aplicar_estado(s[1], dt)
+	if s.size() > 5:
+		fumaca_entre = bool(s[5])
 	var vistos := {}
 	for q in s[2]:
 		var id: int = q[0]
