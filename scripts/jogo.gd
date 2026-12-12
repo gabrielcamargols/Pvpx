@@ -25,6 +25,8 @@ var sens_v := 1.0
 var inverter_y := false
 var fov := 68.0                 # campo de visão da câmera (graus, vertical)
 var escala_hud := 1.0           # HUD do PC
+var pixel_altura := 240         # filtro de pixel: pixels na altura da tela (0 = desligado)
+var pixel_niveis := 0           # filtro de pixel: cores por canal (0 = todas)
 var fps_max := 0                # 0 = sem limite
 var vsync := true
 var modo_janela := "janela"     # "janela" · "sem_bordas" · "tela_cheia" (só no app de PC)
@@ -49,6 +51,8 @@ func carregar_config() -> void:
 		inverter_y = bool(c.get_value("controles", "inverter_y", inverter_y))
 		fov = clampf(float(c.get_value("video", "fov", fov)), 55.0, 95.0)
 		escala_hud = clampf(float(c.get_value("video", "escala_hud", escala_hud)), 0.7, 1.4)
+		pixel_altura = int(c.get_value("video", "pixel_altura", pixel_altura))
+		pixel_niveis = int(c.get_value("video", "pixel_niveis", pixel_niveis))
 		fps_max = int(c.get_value("video", "fps_max", fps_max))
 		vsync = bool(c.get_value("video", "vsync", vsync))
 		_video_salvo = c.has_section_key("video", "modo_janela")
@@ -67,6 +71,8 @@ func salvar_config() -> void:
 	c.set_value("controles", "inverter_y", inverter_y)
 	c.set_value("video", "fov", fov)
 	c.set_value("video", "escala_hud", escala_hud)
+	c.set_value("video", "pixel_altura", pixel_altura)
+	c.set_value("video", "pixel_niveis", pixel_niveis)
 	c.set_value("video", "fps_max", fps_max)
 	c.set_value("video", "vsync", vsync)
 	if _video_salvo:
