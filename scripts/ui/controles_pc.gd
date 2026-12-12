@@ -79,7 +79,7 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	for i in Teclas.DA_HAB.size():
-		if ev.is_action_pressed(Teclas.DA_HAB[i]):
+		if ev.is_action_pressed(acao_do_kit(i)):
 			comando(i)
 			get_viewport().set_input_as_handled()
 			return
@@ -249,8 +249,12 @@ func _desenhar_vida_local(s: float, l: Lutador) -> void:
 	TemaUI.texto(self, Vector2(r.end.x + 10.0 * s, r.get_center().y), txt, int(14.0 * s), TemaUI.CREME, false)
 
 
+func acao_do_kit(i: int) -> String:
+	return Teclas.DA_HAB[i]
+
+
 func _desenhar_slot(id: int, c: Vector2, r: float, s: float, l: Lutador) -> void:
-	var acao: String = Teclas.DA_HAB[id]
+	var acao := acao_do_kit(id)
 	if _negado[id] > 0.0:
 		c.x += sin(_negado[id] * 80.0) * 4.0 * s
 	var aperto: float = clampf(float(_flash[id]) / 0.18, 0.0, 1.0)

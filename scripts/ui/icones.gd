@@ -4,6 +4,7 @@ extends RefCounted
 ## Coordenadas em -1..1, escaladas para o tamanho pedido. Pontas e junções arredondadas.
 
 const KIT := {
+	"tanuki": ["arco", "ar", "tres_flechas", "esquiva", "terra"],
 	"pantera": ["espada", "investida", "cabo", "esquiva", "golpe_carregado"],
 	"golem": ["soco", "terra", "ar", "agua", "fogo"],
 	"arqueiro": ["arco", "tres_flechas", "adaga", "salto", "chuva"],

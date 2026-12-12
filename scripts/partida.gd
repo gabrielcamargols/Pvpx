@@ -32,6 +32,7 @@ var tempo := 0.0
 
 var _proj := []                 # projéteis e áreas (só na autoridade)
 var _prox_id := 1
+var _tanuki_visuais := {}
 var _nos_proj := {}             # id -> Node3D (visual)
 var _eventos := []              # [id, tipo, dados]
 var _prox_evento := 1
@@ -80,7 +81,16 @@ func autoridade() -> bool:
 	return modo != "cliente"
 
 
+func reservar_id_tanuki() -> int:
+	var id := _prox_id
+	_prox_id += 1
+	return id
+
+
 func reiniciar() -> void:
+	_tanuki_visuais.clear()
+	for o in get_children():
+		if o.is_in_group("objetos_tanuki"):o.free()
 	for i in 2:
 		lutadores[i].reiniciar(arena.spawn[i], arena.spawn_yaw[i])
 	for p in _proj:
@@ -573,6 +583,29 @@ func _tratar_evento(tipo: String, d: Dictionary) -> void:
 	if modo == "teste" and not Jogo.args.has("visual"):
 		return
 	match tipo:
+		"tanuki_voo":
+			if modo == "cliente":
+				var obj := preload("res://personagens/tanuki/objeto.gd").new()
+				obj.replica = true
+				obj.tipo = d["tipo"]
+				obj.velocidade = d["vel"]
+				obj.gravidade = d["g"]
+				add_child(obj)
+				obj.global_position = d["pos"]
+				obj.add_to_group("objetos_tanuki")
+				obj.desenhar()
+				_tanuki_visuais[d["id"]] = obj
+		"tanuki_trajeto":
+			if _tanuki_visuais.has(d["id"]):
+				var obj: Node3D = _tanuki_visuais[d["id"]]
+				obj.global_position = d["pos"]
+				obj.set("velocidade", d["vel"])
+		"tanuki_fim_voo":
+			if _tanuki_visuais.has(d["id"]):
+				_tanuki_visuais[d["id"]].queue_free()
+				_tanuki_visuais.erase(d["id"])
+		"tanuki_fumaca":
+			preload("res://personagens/tanuki/objeto.gd").criar_fumaca(self, d["pos"], d["raio"], d["duracao"])
 		"dano":
 			var lb := Label3D.new()
 			lb.text = str(roundi(d["q"]))
@@ -589,7 +622,7 @@ func _tratar_evento(tipo: String, d: Dictionary) -> void:
 			tw.tween_callback(lb.queue_free)
 			_faiscas(d["pos"] - Vector3.UP * 0.8, Color(1, 0.9, 0.5))
 		"impacto":
-			_anel_impacto(d["pos"], d["raio"], d["cor"])
+			_anel_impacto(d["pos"], d["raio"], d["cor"], d.get("altura",.1))
 		"bloqueio":
 			_faiscas(d["pos"], Color(0.9, 0.9, 1.0))
 		"pouso":
@@ -600,7 +633,7 @@ func _tratar_evento(tipo: String, d: Dictionary) -> void:
 				_anel_impacto(lutadores[d["quem"]].global_position, 2.2, cores[d["elemento"]])
 
 
-func _anel_impacto(pos: Vector3, raio: float, cor: Color) -> void:
+func _anel_impacto(pos: Vector3, raio: float, cor: Color, altura := .1) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _malha_anel(1.0, 0.8)
 	var m := StandardMaterial3D.new()
@@ -608,7 +641,7 @@ func _anel_impacto(pos: Vector3, raio: float, cor: Color) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = cor
 	mi.material_override = m
-	mi.position = Vector3(pos.x, 0.1, pos.z)
+	mi.position = Vector3(pos.x, altura, pos.z)
 	mi.scale = Vector3.ONE * 0.2
 	add_child(mi)
 	var tw := create_tween()

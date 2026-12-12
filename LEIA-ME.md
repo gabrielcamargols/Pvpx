@@ -165,6 +165,15 @@ outro dedo. Ícones do Arqueiro: arco, três flechas, adaga, salto e chuva de fl
     muro, dano extra.
   - Pesado: é empurrado menos que os outros (só o Golem é mais pesado).
 
+- **Tanuki (Atirador) — integrado do pacote `PvPx_Treino_Ultimate_R`** (relatório do pacote em
+  `docs/tanuki/Revisao_Ultimate_R.md`): Tiro Básico (botão esquerdo), Bomba de Fumaça (botão direito),
+  Tiro Ricochete (Q), Dash Curto (Shift) e **Bomba Invisível** (R no PC, botão de ultimate no toque):
+  o Tanuki planta a bomba com a mão esquerda no chão ao lado; ela fica invisível e explode quando o
+  rival pisa nela (16 de dano e empurrão). A tecla E continua sem uso. O Tanuki está na seleção do
+  Treino e da sala, mas fora de `Jogo.ORDEM` (o bot ainda não sabe jogar com ele, e as partidas bot × bot
+  dos testes não o incluem). Testes do personagem: `testes/tanuki_revisao.tscn` (33 verificações,
+  aceita `-- hz=30|60|120`); demonstração: `testes/tanuki_demo.tscn`; rede: `testes/tanuki_rede.tscn`.
+
 ## Balanceamento
 
 Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres`, `dados/arqueiro.tres` e `dados/kabuto.tres`. Abra o arquivo no Inspector e edite vida, velocidade e, em cada ação, recarga, dano, alcance, preparo, duração, recuperação, raio, atordoamento e lentidão. O comentário de cada kit em `tools/gerar_kits.gd` diz o que o campo `extra` significa em cada ação.

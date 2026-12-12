@@ -1,0 +1,4 @@
+O projeto já contém o GLB. Para refazer o clipe a partir do Tanuki_PvPx.blend da revisão de Treino anterior, execute da raiz do projeto.
+
+blender -b Tanuki_PvPx.blend --python-exit-code 1 -P ferramentas/animar_plantio.py -- saida personagens/tanuki
+python ferramentas/marcador_glb.py personagens/tanuki/Tanuki.glb

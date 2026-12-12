@@ -7,6 +7,7 @@ extends Node
 ##   --sair-apos=SEG  --resultado=arquivo.json  --captura=arquivo.png --captura-em=SEG
 
 const DESCRICOES := {
+	"tanuki": "Estilingue, fumaça e uma armadilha que reage à pisada do rival.",
 	"pantera": "Corpo a corpo equilibrado. Investida longa, cabo que atordoa, esquiva lateral e golpe carregado.",
 	"golem": "Tanque pesado, sem esquiva. Agarra (Terra), gira (Ar), onda lenta (Água) e Berserk (Fogo). Fortifique um elemento.",
 	"arqueiro": "Ágil, à distância. Flecha precisa, disparo triplo, adaga, salto longo e Chuva de Flechas.",
@@ -617,7 +618,7 @@ func _tela_selecao() -> void:
 	h.add_theme_constant_override("separation", 16)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
-	for id in Jogo.ORDEM:
+	for id in Jogo.ELENCO_JOGAVEL:
 		_cartao(h, id, escolha[0] == id, func(): escolha[0] = id; _tela_selecao())
 	var h2 := HBoxContainer.new()
 	h2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -688,8 +689,8 @@ func _tela_sala() -> void:
 	h.add_theme_constant_override("separation", 16)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
-	for id in Jogo.ORDEM:
-		_cartao(h, id, Jogo.escolhas[eu] == id, func(): Jogo.escolher(id), 250)
+	for id in Jogo.ELENCO_JOGAVEL:
+		_cartao(h, id, Jogo.escolhas[eu] == id, func(): Jogo.escolher(id), 210)
 	var outro: String = Jogo.escolhas[1 - eu]
 	var conectado := Jogo.tem_convidado() if Jogo.sou_host else Jogo.conectado()
 	_rotulo(v, ("Amigo escolheu: " + Jogo.kit(outro).nome) if outro != "" else ("Aguardando o amigo escolher..." if conectado else "Aguardando conexão..."), 22)
