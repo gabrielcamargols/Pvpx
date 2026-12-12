@@ -94,8 +94,8 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 
 A tecla E não é usada. Todas as teclas podem ser trocadas em Configurações → Teclas (clique e aperte a
 nova; se outra ação usava a mesma tecla, ela fica sem). O cursor fica preso durante a luta e solto nos
-menus. No navegador ele só pode ser preso a partir de um clique: a HUD mostra **Clique para jogar**
-e esse clique não ataca. Se o navegador soltar o cursor (Esc ou troca de aba), a pausa abre. No treino a
+menus. No navegador o cursor é preso já no clique de **Lutar** (ou **Revanche**): a luta começa sem
+clicar na arena, e a câmera segue o mouse mesmo antes de o cursor ser preso. Se o navegador soltar o cursor (Esc ou troca de aba), a pausa abre. No treino a
 pausa congela a luta de verdade.
 
 HUD do PC: placas de vida dos dois lutadores nos cantos de cima, tempo da luta no centro, mira menor e
