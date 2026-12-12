@@ -31,7 +31,7 @@ func animar(dt: float) -> void:
 			animador.seek(lutador.acao_t, true)
 	if locomocao:
 		var velocidade := lutador.get_real_velocity().slide(Vector3.UP).length() if lutador.autoridade else lutador.velocidade_vis * lutador.kit.velocidade
-		animador.speed_scale=clampf(velocidade/.83355,.1,2.65) if alvo=="Corrida" else 1.
+		animador.speed_scale=clampf(velocidade/.83355,.1,3.6) if alvo=="Corrida" else 1.
 	else:
 		animador.speed_scale=1.
 	if alvo=="Bomba_Invisivel_Colocar":
