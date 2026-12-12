@@ -136,7 +136,7 @@ static func rotulo_evento(ev: InputEvent, curto := false) -> String:
 			KEY_LEFT: return "←"
 			KEY_RIGHT: return "→"
 		var cod: Key = KEY_NONE
-		if DisplayServer.get_name() != "headless":
+		if DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
 			cod = DisplayServer.keyboard_get_keycode_from_physical(fis)   # rótulo do layout do teclado (AZERTY etc.)
 		var t := OS.get_keycode_string(cod if cod != KEY_NONE else fis)
 		return t.to_upper() if t.length() == 1 else t

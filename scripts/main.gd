@@ -40,6 +40,8 @@ func _ready() -> void:
 	camada.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# botão de tela cheia: camada própria, acima do HUD e dos menus
+	filtro_pixel = FiltroPixel.new()
+	add_child(filtro_pixel)
 	var camada_tc := CanvasLayer.new()
 	camada_tc.layer = 20
 	add_child(camada_tc)
@@ -278,6 +280,7 @@ func _tela_menu() -> void:
 
 # ------------------------------------------------------------------ configurações
 
+var filtro_pixel: FiltroPixel
 var _aba := 0                    # aba aberta nas configurações
 var _capturando_tecla := ""      # ação esperando a nova tecla (aba Teclas)
 var _botoes_tecla := {}          # ação -> Button
@@ -505,6 +508,16 @@ func _config_video(c: Control, pc: bool) -> void:
 		var n := _rotulo(c, "No navegador, a janela e a resolução seguem o navegador: use o botão de tela cheia (aba Jogo).", 18, TemaUI.CREME.darkened(0.15))
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		n.custom_minimum_size = Vector2(780, 0)
+	_opcoes(c, "Filtro de pixel", [["Desligado", 0], ["Leve", 360], ["Médio", 240], ["Forte", 160], ["Máximo", 110]], Jogo.pixel_altura, func(x):
+		Jogo.pixel_altura = x
+		Jogo.salvar_config()
+		if filtro_pixel:
+			filtro_pixel.atualizar(), 118)
+	_opcoes(c, "Cores do filtro", [["Todas", 0], ["Retrô", 12], ["Poucas", 6]], Jogo.pixel_niveis, func(x):
+		Jogo.pixel_niveis = x
+		Jogo.salvar_config()
+		if filtro_pixel:
+			filtro_pixel.atualizar(), 118)
 	var fps := []
 	for f in Jogo.FPS_OPCOES:
 		fps.append(["Sem limite" if f == 0 else str(f), f])
