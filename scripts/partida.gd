@@ -88,10 +88,65 @@ func reservar_id_tanuki() -> int:
 	return id
 
 
+## Armadilha armada do Tanuki: só o dono recebe a peça e o círculo. O anfitrião decide pisada, dano e
+## empurrão; ao convidado dono ele envia apenas a posição (RPC dirigido), nunca ao rival.
+var _armadilhas_vis := {}
+
+func armadilha_armada(dono: Lutador, id: int, ponto: Vector3) -> void:
+	if modo == "cliente":
+		return
+	if dono.indice == local_idx:
+		_mostrar_armadilha(id, ponto)
+	elif modo == "host" and Jogo.conectado() and not bots.has(dono.indice):
+		var convidados := multiplayer.get_peers()
+		if convidados.size() > 0:
+			_armadilha_rede.rpc_id(convidados[0], id, ponto, true)
+
+
+func armadilha_removida(dono: Lutador, id: int) -> void:
+	if modo == "cliente":
+		return
+	if dono.indice == local_idx:
+		_apagar_armadilha(id)
+	elif modo == "host" and Jogo.conectado() and not bots.has(dono.indice):
+		var convidados := multiplayer.get_peers()
+		if convidados.size() > 0:
+			_armadilha_rede.rpc_id(convidados[0], id, Vector3.ZERO, false)
+
+
+@rpc("authority", "reliable")
+func _armadilha_rede(id: int, ponto: Vector3, ativa: bool) -> void:
+	if modo != "cliente":
+		return
+	if ativa:
+		_mostrar_armadilha(id, ponto)
+	else:
+		_apagar_armadilha(id)
+
+
+func _mostrar_armadilha(id: int, ponto: Vector3) -> void:
+	_apagar_armadilha(id)
+	var v := ArmadilhaVisual.new()
+	add_child(v)
+	v.global_position = ponto
+	v.montar(lutadores[local_idx].kit.h4.raio)
+	_armadilhas_vis[id] = v
+
+
+func _apagar_armadilha(id: int) -> void:
+	if _armadilhas_vis.has(id):
+		if is_instance_valid(_armadilhas_vis[id]):
+			_armadilhas_vis[id].queue_free()
+		_armadilhas_vis.erase(id)
+
+
 func reiniciar() -> void:
 	_tanuki_visuais.clear()
 	for o in get_children():
+		if not is_instance_valid(o):continue
 		if o.is_in_group("objetos_tanuki"):o.free()
+		elif o.is_in_group("armadilha_visual"):o.free()
+	_armadilhas_vis.clear()
 	for i in 2:
 		lutadores[i].reiniciar(arena.spawn[i], arena.spawn_yaw[i])
 	for p in _proj:
