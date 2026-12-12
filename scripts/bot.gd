@@ -9,6 +9,12 @@ var _lado := 1.0
 var _troca_lado := 0.0
 var _mirando_chuva := false
 var rng := RandomNumberGenerator.new()
+## Percepção: a nuvem da Bomba de Fumaça bloqueia a visão entre o bot e o alvo. Sem visão, o bot não
+## atualiza a mira com a posição real: investiga o último ponto em que viu o alvo e só volta a rastreá-lo
+## quando recupera a linha de visão.
+var _alvo_visto := Vector3.ZERO
+var _tem_visto := false
+var _sem_ver := 0.0
 
 
 func configurar(l: Lutador, dif: float) -> void:
@@ -20,6 +26,8 @@ func configurar(l: Lutador, dif: float) -> void:
 func resetar() -> void:
 	_espera = 0.6
 	_mirando_chuva = false
+	_tem_visto = false
+	_sem_ver = 0.0
 
 
 func pensar(dt: float) -> void:
@@ -28,11 +36,24 @@ func pensar(dt: float) -> void:
 	e.mover = Vector2.ZERO
 	if o == null or eu.morto or o.morto:
 		return
-	var d := o.global_position - eu.global_position
+	var viu := not ObjetoTanuki.bloqueia(eu.centro(), o.centro())
+	var alvo: Vector3
+	if viu:
+		_alvo_visto = o.global_position
+		_tem_visto = true
+		_sem_ver = 0.0
+		alvo = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * 0.6
+	else:
+		_sem_ver += dt
+		if not _tem_visto:
+			e.mover = Vector2.ZERO
+			return
+		alvo = _alvo_visto
+	var d := alvo - eu.global_position
 	d.y = 0
 	var dist := d.length() - o.kit.raio - eu.kit.raio
 	e.yaw_camera = atan2(-d.x, -d.z)
-	e.mira = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * 0.6
+	e.mira = alvo
 	_troca_lado -= dt
 	if _troca_lado <= 0.0:
 		_troca_lado = rng.randf_range(1.2, 2.8)
@@ -45,7 +66,13 @@ func pensar(dt: float) -> void:
 	if eu.acao == "fogo":
 		e.mover = Vector2(0, 1)   # mira o avanço no oponente
 		return
-	if dist > ideal + 0.8:
+	if not viu:
+		# sem visão: vai até o último ponto visto por alguns segundos, depois fica parado
+		if _sem_ver < 3.0 and dist > ideal + 0.8:
+			e.mover = Vector2(0, 1)
+		else:
+			e.mover = Vector2.ZERO
+	elif dist > ideal + 0.8:
 		e.mover = Vector2(_lado * 0.35, 1.0)
 	elif dist < ideal - 2.5:
 		e.mover = Vector2(_lado * 0.6, -1.0)
@@ -54,7 +81,7 @@ func pensar(dt: float) -> void:
 	_espera -= dt
 	if _espera > 0.0 or eu.acao != "":
 		return
-	var acao := _escolher(dist)
+	var acao := _escolher(dist, viu)
 	if acao >= 0:
 		e.pressionado |= 1 << acao
 		_espera = lerpf(0.9, 0.25, dificuldade) + rng.randf_range(0.0, 0.35)
@@ -64,14 +91,19 @@ func _pronto(i: int) -> bool:
 	return eu.cd[i] <= 0.0
 
 
-func _escolher(dist: float) -> int:
+func _escolher(dist: float, viu := true) -> int:
 	var o := eu.oponente
-	var opor := o.acao != "" and o.fase == "preparo"
+	# sem visão o bot não sabe o que o alvo está fazendo: só age pela distância ao último ponto
+	var acao_o: String = o.acao if viu else ""
+	var fase_o: String = o.fase if viu else ""
+	var atordoado_o: float = o.atordoado_t if viu else 0.0
+	var lento_o: float = o.lento_t if viu else 0.0
+	var opor := acao_o != "" and fase_o == "preparo"
 	match eu.kit.id:
 		"pantera":
-			if o.acao == "investida" and o.fase == "recuperando" and dist < 3.0 and _pronto(4):
+			if acao_o == "investida" and fase_o == "recuperando" and dist < 3.0 and _pronto(4):
 				return 4
-			if _pronto(4) and dist < 2.5 and (o.atordoado_t > 0.3 or rng.randf() < 0.15):
+			if _pronto(4) and dist < 2.5 and (atordoado_o > 0.3 or rng.randf() < 0.15):
 				return 4
 			if _pronto(3) and opor and dist < 4.0 and rng.randf() < dificuldade:
 				return 3
@@ -97,7 +129,7 @@ func _escolher(dist: float) -> int:
 		"kabuto":
 			if _pronto(3) and opor and dist < 4.0 and rng.randf() < dificuldade:
 				return 3          # Quitina Firme contra golpe vindo
-			if _pronto(4) and dist > 2.0 and dist < 8.0 and (o.atordoado_t > 0.2 or rng.randf() < 0.25):
+			if _pronto(4) and dist > 2.0 and dist < 8.0 and (atordoado_o > 0.2 or rng.randf() < 0.25):
 				return 4
 			if _pronto(2) and dist < 1.8:
 				return 2
@@ -110,7 +142,7 @@ func _escolher(dist: float) -> int:
 				return 3
 			if _pronto(2) and dist < 1.4:
 				return 2
-			if _pronto(4) and dist < 15.0 and (o.lento_t > 0.0 or o.atordoado_t > 0.0 or rng.randf() < 0.2):
+			if _pronto(4) and dist < 15.0 and (lento_o > 0.0 or atordoado_o > 0.0 or rng.randf() < 0.2):
 				return 4
 			if _pronto(1) and dist < 14.0 and rng.randf() < 0.5:
 				return 1
