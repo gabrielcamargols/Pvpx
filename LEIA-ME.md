@@ -95,7 +95,8 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 A tecla E não é usada. Todas as teclas podem ser trocadas em Configurações → Teclas (clique e aperte a
 nova; se outra ação usava a mesma tecla, ela fica sem). O cursor fica preso durante a luta e solto nos
 menus. No navegador o cursor é preso já no clique de **Lutar** (ou **Revanche**): a luta começa sem
-clicar na arena, e a câmera segue o mouse mesmo antes de o cursor ser preso. Se o navegador soltar o cursor (Esc ou troca de aba), a pausa abre. No treino a
+clicar na arena. A câmera só segue o mouse com o cursor preso, e movimentos absurdos num único evento
+(o pulo de quando o navegador prende o cursor, ou o salto conhecido do Chrome) são descartados. Se o navegador soltar o cursor (Esc ou troca de aba), a pausa abre. No treino a
 pausa congela a luta de verdade.
 
 HUD do PC: placas de vida dos dois lutadores nos cantos de cima, tempo da luta no centro, mira menor e
@@ -215,7 +216,7 @@ Bateria de combate:
 ```
 godot --headless --path . --fixed-fps 60 res://testes/teste_combate.tscn
 ```
-São 163 verificações: seleção das 16 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos quatro kits (no Kabuto: empurrão do Tsuppari, Tachiai acertando e errando, Yorikiri conduzindo e contra o muro, Quitina absorvendo e revidando, ultimate acertando e errando), coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), teclado e mouse para cada personagem (sem controles de toque no PC, WASD
+São 171 verificações: seleção das 16 combinações, colisões (coberturas, muros, entradas, lutadores), cada habilidade dos quatro kits (no Kabuto: empurrão do Tsuppari, Tachiai acertando e errando, Yorikiri conduzindo e contra o muro, Quitina absorvendo e revidando, ultimate acertando e errando), coberturas bloqueando flechas, a onda e golpes corpo a corpo, checagens da cena 3D (câmera, sol, ambiente, malhas visíveis), câmera de combate (ângulo sempre igual ao do toque ao andar atrás de uma cobertura, girando a câmera e saltando rente ao muro; só a distância muda, sem vai-e-vem nem câmera dentro do cenário) e de resultado, mira fixa no centro (o ponto mirado fica no centro da tela, inclusive com a câmera perto do muro; andando de lado, cada golpe direcional dos três personagens segue a mira e não o movimento; a flecha passa pelo ponto mirado; a Chuva cai no círculo mostrado; as esquivas e o Berserk seguem o joystick), HUD de toque (toque simultâneo, gesto de câmera sobre os botões, botão junto à borda direita, HUD escondida e toques ignorados no resultado, revanche com a HUD zerada), teclado e mouse para cada personagem (sem controles de toque no PC, WASD
 nas quatro direções da câmera e na diagonal normalizada, giro do mouse de 360°, limites verticais,
 sensibilidade e inversão, as cinco habilidades pelas teclas, a Chuva com R e o botão esquerdo, a
 fortificação do Golem com F, recarga, andar e atacar juntos com o golpe na direção da mira, tecla

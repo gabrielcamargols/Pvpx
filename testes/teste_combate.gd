@@ -1001,6 +1001,8 @@ func teste_pc(k: String) -> void:
 		absf(Vector2(dWD.x, dWD.z).length() / Vector2(dW.x, dW.z).length() - 1.0) < 0.12 and absf(ang.call(dWD, (frente + direita).normalized())) < 12,
 		"diagonal/reto = %.2f" % (Vector2(dWD.x, dWD.z).length() / Vector2(dW.x, dW.z).length()))
 	# câmera pelo mouse: 360° na horizontal, vertical com limites, sensibilidade e inversão
+	mover_mouse(Vector2(1, 0))     # o 1º movimento depois de prender o cursor é descartado (pulo do navegador)
+	await frames(1)
 	var y0 := partida.cam_yaw
 	mover_mouse(Vector2(100, 0))
 	await frames(1)
@@ -1029,6 +1031,24 @@ func teste_pc(k: String) -> void:
 	var g2 := -rad_to_deg(angle_difference(y1, partida.cam_yaw))
 	Jogo.sens_h = 1.0
 	ok("%s PC: inverter eixo e sensibilidade horizontal valem" % n, p_inv > -14.0 and absf(g2 - 10.0) < 0.5, "pitch %.1f, giro %.1f°" % [p_inv, g2])
+	# saltos do navegador (ao prender o cursor ou o salto do Chrome) não jogam a câmera para longe
+	var ys := partida.cam_yaw
+	var ps := partida.cam_pitch
+	mover_mouse(Vector2(1800, -900))
+	await frames(1)
+	var pulou := absf(angle_difference(ys, partida.cam_yaw)) > 0.001 or partida.cam_pitch != ps
+	mover_mouse(Vector2(20, 0))
+	await frames(1)
+	ok("%s PC: salto absurdo do mouse é ignorado, movimento normal continua valendo" % n, not pulou and absf(angle_difference(ys, partida.cam_yaw)) > 0.01)
+	hud.forcar_captura = false
+	mover_mouse(Vector2(300, 0))
+	await frames(1)
+	var y_solto := partida.cam_yaw
+	mover_mouse(Vector2(40, 0))
+	await frames(1)
+	ok("%s PC: com o cursor solto o mouse não gira a câmera" % n, partida.cam_yaw == y_solto)
+	hud.forcar_captura = true
+	await frames(2)
 	partida.cam_pitch = -14.0
 	partida.cam_yaw = -PI * 0.5
 	await frames(3)
