@@ -51,6 +51,36 @@ func preparar():
 func acionar(id:int,alvo:Vector3):
 	l.entrada.mira=alvo
 	l.entrada.pressionado|=1<<id
+## Roda uma arrancada de Botas com Mola com a mira em yaw_mira. Retorna o fim, o percurso e se houve rebote.
+func plano(v:Vector3)->Vector2:
+	return Vector2(v.x,v.z)
+
+func rodar_botas(yaw_mira:float,paredes:Array,com_oponente:=false)->Dictionary:
+	await preparar()
+	l.entrada.yaw_camera=yaw_mira
+	l.entrada.yaw_mira=yaw_mira
+	if com_oponente:
+		r.global_position=inicio+Vector3(0,0,-3.2)
+		await esperar(.1)
+	var comeco:=l.global_position
+	var vida0:=l.vida
+	acionar(3,Vector3.ZERO)
+	var anterior:=comeco
+	var percurso:=0.0
+	var ricochete:=false
+	var tempo:=0.0
+	while tempo<1.6:
+		await get_tree().physics_frame
+		tempo+=1.0/Engine.physics_ticks_per_second
+		var agora:=l.global_position
+		percurso+=Vector2(agora.x-anterior.x,agora.z-anterior.z).length()
+		anterior=agora
+		if l.fase=="ricochete":ricochete=true
+		if l.acao=="" and tempo>.3:break
+	for parede in paredes:
+		if is_instance_valid(parede):parede.queue_free()
+	if com_oponente:r.global_position=inicio+Vector3(-4,0,-6)
+	return {"fim":anterior,"percurso":percurso,"ricochete":ricochete,"dano":vida0-l.vida,"acao_fim":l.acao}
 func executar():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("hz="):Engine.physics_ticks_per_second=int(a.trim_prefix("hz="))
@@ -84,20 +114,18 @@ func executar():
 	acionar(1,r.centro())
 	await esperar(1.55)
 	verificar("Fumaça no impacto e HP dos dois intacto",objetos.size()==1 and eventos.get("fumaca")==1 and r.vida==r.kit.vida and l.vida==l.kit.vida)
-	await preparar()
-	l.entrada.mover=Vector2.RIGHT
-	acionar(3,Vector3.ZERO)
-	await esperar(.065)
-	l.entrada.mover=Vector2.ZERO
-	await esperar(.43)
-	var fim:=l.global_position
-	await esperar(.35)
-	verificar("Dash segue movimento, para na parede e freia",fim.x>.55 and fim.x<.91 and fim.distance_to(l.global_position)<.003 and absf(fim.z)<.04 and r.vida==r.kit.vida)
-	await preparar()
-	var comeco:=l.global_position
-	acionar(3,Vector3.ZERO)
-	await esperar(.56)
-	verificar("Sem entrada segue frente, distância do kit",absf(l.global_position.z-comeco.z+l.kit.h3.alcance)<.02 and l.is_on_floor())
+	# Botas com Mola (h3): trajeto total de 4,5 m, ricochete na primeira parede, segunda parede encerra
+	var reta:=await rodar_botas(0.0,[])
+	verificar("Botas reta: 4,5 m em linha reta, sem ricochete, sem dano",absf(reta.percurso-4.5)<.08 and absf(reta.fim.x)<.03 and absf(reta.fim.z+4.5)<.08 and not reta.ricochete and reta.dano==0.0)
+	# o pilar do cenário de teste (x de 1,2 a 1,4) é o primeiro obstáculo: contato em x 0,88, reta reflete
+	var diagonal:=await rodar_botas(-PI*.25,[])
+	verificar("Botas diagonal: rebote da parede pela normal, 4,5 m no total",diagonal.ricochete and absf(diagonal.percurso-4.5)<.1 and plano(diagonal.fim).distance_to(Vector2(-1.42,-3.18))<.05 and diagonal.dano==0.0)
+	var dupla:=await rodar_botas(-PI*.25,[bloco(Vector3(0,9.5,-3.5),Vector3(40,3,1))])
+	verificar("Botas com segunda parede: ricocheteia uma vez e para no segundo obstáculo",dupla.ricochete and plano(dupla.fim).distance_to(Vector2(-.92,-2.68))<.05 and dupla.percurso<3.9 and dupla.acao_fim=="")
+	var frente_muro:=await rodar_botas(0.0,[bloco(Vector3(0,9.5,-2.5),Vector3(40,3,1))])
+	verificar("Botas de frente: o contato devolve o Tanuki na direção de onde veio",frente_muro.ricochete and frente_muro.fim.z>.9 and frente_muro.fim.z<1.4 and absf(frente_muro.fim.x)<.05)
+	var oponente:=await rodar_botas(0.0,[],true)
+	verificar("Oponente encerra a arrancada sem ser ponto de rebote",not oponente.ricochete and oponente.fim.z>-2.9 and oponente.fim.z<-2.1)
 	await preparar()
 	acionar(4,inicio+Vector3(0,0,-2))
 	await esperar(1.4)
