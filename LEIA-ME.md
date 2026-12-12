@@ -109,8 +109,11 @@ Configurações (salvas em `user://config.cfg`):
 - **Controles:** sensibilidade horizontal e vertical do mouse, inverter eixo vertical (no toque,
   sensibilidade da câmera) e campo de visão.
 - **Teclas:** remapeamento de todas as ações e Restaurar padrão.
-- **Vídeo:** modo da janela (janela, sem bordas, tela cheia), resolução, VSync, limite de FPS e escala da
-  HUD. No navegador, a janela e a resolução seguem o navegador (fica só o botão de tela cheia).
+- **Vídeo:** modo da janela (janela, sem bordas, tela cheia), resolução, VSync, limite de FPS, escala da
+  HUD e o **filtro de pixel** (teste de estilo: Desligado, Leve, Médio, Forte, Máximo = 360, 240, 160 e
+  110 pixels na altura da tela; e Cores do filtro: Todas, Retrô ou Poucas). O filtro só pixeliza a cena
+  3D; a HUD e os menus ficam nítidos. Vem ligado no Médio. Para testes: `?pixel=160` na URL
+  (`?pixel=0` desliga). No navegador, a janela e a resolução seguem o navegador (fica só o botão de tela cheia).
 
 Detecção do aparelho: app Android/iOS → toque. No navegador → toque se o sistema for móvel (Android,
 iPhone, iPad) ou se o ponteiro principal for o dedo sem mouse; notebook com tela de toque continua PC.
