@@ -268,10 +268,11 @@ func tentar(i: int) -> bool:
 			velocity.x=0.0
 			velocity.z=0.0
 			if i==3:
-				var d:=_dir_entrada()
-				if d.length_squared()<.01:d=frente()
-				dados["dir"]=d.normalized()
-				yaw=atan2(-d.x,-d.z)
+				# Botas com Mola: a direção horizontal é travada na mira da câmera ao acionar
+				_mirar_camera()
+				dados["dir"]=frente().normalized()
+				dados["resta"]=h.alcance
+				dados["ricochetes"]=0
 			elif i == 4:
 				fase = "plantando"
 			else:
@@ -398,12 +399,8 @@ func _tick_tanuki(dt: float) -> void:
 	var h:=kit.hab(i)
 	var fim: float=[13.,31.,31.,11.,18.][i]/30.
 	if i==3:
-		# Deslocamento integrado pela janela do clipe. Ao tocar sólido, trava até a freada.
-		var ta:=clampf((acao_t-dt-h.preparo)/.20,0.,1.)
-		var tb:=clampf((acao_t-h.preparo)/.20,0.,1.)
-		if tb>ta and not dados.get("travou",false) and impulso_radial.is_zero_approx():
-			var colisao:=move_and_collide(Vector3(dados["dir"])*h.alcance*(pow(1.0-ta,1.5)-pow(1.0-tb,1.5)))
-			if colisao:dados["travou"]=true
+		_tick_botas(dt, h)
+		return
 	elif i == 4:
 		if acao_t + .000001 >= h.preparo and not dados.get("soltou",false):
 			dados["soltou"] = true
@@ -428,6 +425,76 @@ func _tick_tanuki(dt: float) -> void:
 		proj.iniciar(self,i,origem,mira)
 		objeto_tanuki.emit(proj)
 	if acao_t+.000001>=fim:terminar_acao()
+
+
+const BOTAS_FREADA := 0.25        # s da fase de freada (pose), depois que a distância acaba
+const BOTAS_FREIO := 1.2          # m restantes em que a freada começa a desacelerar
+const BOTAS_RICOCHETE := 0.12     # s em que a fase "ricochete" fica visível (pose e faísca sincronizadas)
+const BOTAS_DECAIMENTO := 16.0    # 1/s: velocidade = decaimento * distância restante (para suave no fim)
+const BOTAS_DURACAO_MAX := 1.2    # trava de segurança da habilidade
+
+
+## Botas com Mola (h3 do Tanuki): compressão, arrancada na direção travada da mira, um ricochete
+## na primeira parede ou cobertura sólida e freada. h.alcance é o trajeto total, antes e depois do rebote.
+## Um segundo obstáculo ou um oponente encerram a habilidade sem ricochete. Oponentes não são pontos de rebote.
+func _tick_botas(dt: float, h: Habilidade) -> void:
+	if fase == "preparo":
+		velocity = Vector3.ZERO
+		if acao_t >= h.preparo:
+			_fase("arrancada")
+		return
+	if acao_t >= BOTAS_DURACAO_MAX:
+		terminar_acao()
+		return
+	var resta := float(dados["resta"])
+	if dados.get("parado", false) or resta <= 0.005:
+		if fase != "freada":
+			_parar_botas()
+		if _t_fase() >= BOTAS_FREADA:
+			terminar_acao()
+		return
+	if fase == "ricochete" and _t_fase() >= BOTAS_RICOCHETE:
+		_fase("arrancada")
+	if fase == "arrancada" and resta <= BOTAS_FREIO:
+		_fase("freada")
+	var v := minf(h.velocidade, resta * BOTAS_DECAIMENTO)
+	var mover := Vector3(dados["dir"]) * minf(v * dt, resta)
+	for _k in 3:
+		if mover.length_squared() < 1e-10:
+			break
+		var col := move_and_collide(mover)
+		if col == null:
+			dados["resta"] = float(dados["resta"]) - mover.length()
+			break
+		dados["resta"] = float(dados["resta"]) - col.get_travel().length()
+		var rem := col.get_remainder()
+		var n := col.get_normal()
+		if col.get_collider() is Lutador:
+			dados["parado"] = true
+			break
+		if absf(n.y) >= 0.5:
+			# chão ou rampa: desliza ao longo da superfície, sem ricochete
+			mover = rem.slide(n)
+			continue
+		if int(dados["ricochetes"]) > 0:
+			# segundo obstáculo: encerra a habilidade
+			dados["parado"] = true
+			break
+		# primeira parede ou cobertura sólida: reflete a direção pela normal horizontal
+		dados["ricochetes"] = 1
+		var nh := Vector3(n.x, 0.0, n.z).normalized()
+		var d: Vector3 = Vector3(dados["dir"])
+		dados["dir"] = (d - 2.0 * d.dot(nh) * nh).normalized()
+		mover = rem - 2.0 * rem.dot(nh) * nh
+		dados["contato"] = col.get_position()
+		_fase("ricochete")
+	if float(dados["resta"]) <= 0.005 and fase != "freada":
+		_parar_botas()
+
+
+func _parar_botas() -> void:
+	velocity = Vector3.ZERO
+	_fase("freada")
 
 
 func _tick_acao(dt: float) -> void:

@@ -102,12 +102,13 @@ func ensaio() -> void:
 	await esperar(1.45)
 	entrada(slot, 1, atirador.global_position + Vector3.FORWARD)
 	await esperar(1.4)
-	entrada(slot, 3, Vector3.ZERO, Vector2.RIGHT)
+	var comeco_dash := atirador.global_position
+	entrada(slot, 3, Vector3.ZERO, Vector2.RIGHT)   # Botas com Mola: a direção vem da mira (yaw 0 = frente)
 	await esperar(.10)
 	entrada(slot, -1)
-	await esperar(.48)
+	await esperar(1.1)
 	pos_dash = atirador.global_position
-	conferir("dash parou no obstáculo", pos_dash.x > .55 and pos_dash.x < .91)
+	conferir("Botas com Mola percorre 4,5 m na mira", absf(Vector2(pos_dash.x - comeco_dash.x, pos_dash.z - comeco_dash.z).length() - 4.5) < .15)
 	await esperar(.18)
 	conferir("freada sem deslizar", atirador.global_position.distance_to(pos_dash)<.005)
 	atirador.reiniciar(inicio, 0)

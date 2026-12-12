@@ -45,15 +45,15 @@ extra = 0.0000000
 
 [sub_resource type="Resource" id="h3"]
 script = ExtResource("1_hab")
-nome = "Dash_Curto"
+nome = "Botas_Mola"
 icone = "DASH"
 recarga = 2.0000000
 dano = 0.0000000
-alcance = 1.1000000
-velocidade = 0.0000000
+alcance = 4.5000000
+velocidade = 12.0000000
 raio = 0.0000000
-preparo = 0.0666667
-duracao = 0.0000000
+preparo = 0.2000000
+duracao = 1.2000000
 extra = 0.0000000
 
 [sub_resource type="Resource" id="h4"]
