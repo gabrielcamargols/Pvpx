@@ -33,8 +33,8 @@ turquesa `#45C9BA`, vida do oponente e ultimate em âmbar `#F0AD54`. Ícones de 
 O logo é `assets/ui/logo_pvpx.png`; as imagens de referência estão em `docs/referencias/ui/`.
 
 - **Menu principal:** logo e botões à esquerda (**Jogar** em destaque), os três personagens na arena à
-  direita (`scripts/ui/fundo_menu.gd`). **Jogar** inicia a partida com a última escolha; **Personagens**
-  abre a seleção. A engrenagem no canto superior abre as configurações: tela cheia, dificuldade do
+  direita (`scripts/ui/fundo_menu.gd`). **Jogar** abre a escolha de personagens
+  (o seu e o do oponente) e daí o **Lutar** começa a luta. A engrenagem no canto superior abre as configurações: tela cheia, dificuldade do
   computador e sensibilidade da câmera (salvas em `user://config.cfg`).
 - **HUD:** retrato, nome e vida de cada lutador nos cantos de cima; pausa no centro. Joystick embaixo à
   esquerda; ações em arco embaixo à direita, ataque básico maior e ultimate com anel âmbar próprio (o anel
@@ -47,7 +47,7 @@ O logo é `assets/ui/logo_pvpx.png`; as imagens de referência estão em `docs/r
 
 ## Modos
 
-- **Treino (contra o computador):** **Jogar** no menu, ou **Personagens** para escolher o seu e o do oponente → Lutar.
+- **Treino (contra o computador):** **Jogar** no menu → escolha o seu personagem e o do oponente → Lutar.
 - **Jogar com um amigo (mesma rede Wi-Fi):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
   Porta usada: 7777 (UDP).
 
