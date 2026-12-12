@@ -22,6 +22,14 @@ var _quer_captura := false
 var _capturou := false           # o cursor chegou a ficar preso nesta luta (para detectar o Esc do navegador)
 var _inicio := 0.0               # partida.tempo no início desta luta (relógio da HUD)
 var forcar_captura := false      # testes sem janela: age como se o cursor estivesse preso
+var _quadros_preso := 1          # eventos de movimento desde que o cursor foi preso
+var _estava_preso := false
+var _media_rel := 8.0            # tamanho típico de um movimento do mouse (px por evento)
+
+## Um movimento maior que isto num único evento não é da mão: é o navegador (ao prender o cursor,
+## ao voltar de outra aba ou num salto conhecido do Chrome com o cursor preso). Era o que jogava a
+## câmera para uma direção qualquer.
+const SALTO_MAX := 220.0
 
 
 func _ready() -> void:
@@ -61,8 +69,13 @@ func _input(ev: InputEvent) -> void:
 	if not _ativo():
 		return
 	if ev is InputEventMouseMotion:
-		# a câmera segue o mouse mesmo antes de o navegador prender o cursor: a luta começa sem clique
-		girar_mouse((ev as InputEventMouseMotion).screen_relative)
+		# só com o cursor preso: com ele solto, sair e voltar à janela gera um "pulo" de posição
+		if _preso():
+			var rel := (ev as InputEventMouseMotion).screen_relative
+			if _filtrar_salto(rel):
+				girar_mouse(rel)
+		else:
+			_quadros_preso = 0
 		return
 	if _bloqueio > 0.0:
 		return
@@ -96,6 +109,19 @@ func comando(i: int) -> void:
 	apertar(i)
 
 
+## false para descartar o evento: o primeiro depois de prender o cursor (traz o deslocamento até o
+## centro) e saltos absurdos, muito maiores que o movimento recente.
+func _filtrar_salto(rel: Vector2) -> bool:
+	_quadros_preso += 1
+	var n := rel.length()
+	if _quadros_preso <= 1:
+		return false
+	if n > SALTO_MAX and n > _media_rel * 8.0:
+		return false
+	_media_rel = lerpf(_media_rel, maxf(n, 2.0), 0.2)
+	return true
+
+
 ## Movimento do mouse (pixels da tela) → câmera. Independe da taxa de quadros: cada pixel vale
 ## o mesmo ângulo, venha em um evento ou em vários.
 func girar_mouse(rel: Vector2) -> void:
@@ -116,6 +142,9 @@ func _prender_cursor() -> void:
 func _atualizar(_dt: float) -> void:
 	var quer := _ativo() and (DisplayServer.window_is_focused() or forcar_captura)
 	var preso := _preso()
+	if preso and not _estava_preso:
+		_quadros_preso = 0          # o próximo movimento é o "pulo" de quando o cursor foi preso
+	_estava_preso = preso
 	if quer:
 		if preso:
 			_capturou = true

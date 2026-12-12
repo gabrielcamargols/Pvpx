@@ -1,5 +1,5 @@
-OK    os quatro kits carregados  
-OK    as 16 combinações iniciam a partida  16/16
+OK    os cinco kits locais carregados  
+OK    as 25 combinações iniciam a partida  25/25
 OK    cobertura bloqueia o corpo  x=-7.55
 OK    entrada/muro seguram o lutador na arena  x=-13.76
 OK    muro norte segura o lutador  z=12.93
@@ -84,7 +84,7 @@ OK    revanche reinicia vida, posições e recargas
 OK    mira: o ponto mirado fica exatamente no centro da tela  0.0 px do centro
 OK    Arqueiro: tiro andando de lado segue a mira, não o movimento  flecha 0.0° da mira; movimento a 87° dela
 OK    Arqueiro: a flecha passa pelo ponto sob a mira  0.05 m de lado
-OK    Arqueiro: Disparo Triplo andando de lado sai na direção da mira  3 flechas, desvio máx 3.7° (dispersão 4°)
+OK    Arqueiro: Disparo Triplo andando de lado sai na direção da mira  3 flechas, desvio máx 2.9° (dispersão 4°)
 OK    Arqueiro: golpe de adaga vira para a mira  0.0° da mira
 OK    Arqueiro: Chuva cai exatamente no círculo mostrado antes de confirmar  centro a 0.00 m, raio 3.3/3.3
 OK    mira: alinhada ao centro com a câmera aproximada perto do muro  câmera a 3.5 m, 0.0 px do centro
@@ -112,6 +112,8 @@ OK    PANTERA PC: mouse gira a câmera (100 px = 10°, para a direita)
 OK    PANTERA PC: volta completa de 360° sem trava  
 OK    PANTERA PC: vertical limitada (-60° a 25°)  
 OK    PANTERA PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    PANTERA PC: salto absurdo do mouse é ignorado, movimento normal continua valendo  
+OK    PANTERA PC: com o cursor solto o mouse não gira a câmera  
 OK    PANTERA PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
 OK    PANTERA PC: habilidade em recarga não repete e a HUD marca a recusa  
 OK    PANTERA PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, câmera -90°
@@ -125,6 +127,8 @@ OK    GOLEM PC: mouse gira a câmera (100 px = 10°, para a direita)
 OK    GOLEM PC: volta completa de 360° sem trava  
 OK    GOLEM PC: vertical limitada (-60° a 25°)  
 OK    GOLEM PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    GOLEM PC: salto absurdo do mouse é ignorado, movimento normal continua valendo  
+OK    GOLEM PC: com o cursor solto o mouse não gira a câmera  
 OK    GOLEM PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
 OK    GOLEM PC: habilidade em recarga não repete e a HUD marca a recusa  
 OK    GOLEM PC: anda de lado e ataca junto; ataque segue a mira  mira -93°, câmera -90°
@@ -139,6 +143,8 @@ OK    ARQUEIRO PC: mouse gira a câmera (100 px = 10°, para a direita)
 OK    ARQUEIRO PC: volta completa de 360° sem trava  
 OK    ARQUEIRO PC: vertical limitada (-60° a 25°)  
 OK    ARQUEIRO PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    ARQUEIRO PC: salto absurdo do mouse é ignorado, movimento normal continua valendo  
+OK    ARQUEIRO PC: com o cursor solto o mouse não gira a câmera  
 OK    ARQUEIRO PC: R entra na mira da Chuva sem disparar  
 OK    ARQUEIRO PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
 OK    ARQUEIRO PC: habilidade em recarga não repete e a HUD marca a recusa  
@@ -153,6 +159,8 @@ OK    KABUTO PC: mouse gira a câmera (100 px = 10°, para a direita)
 OK    KABUTO PC: volta completa de 360° sem trava  
 OK    KABUTO PC: vertical limitada (-60° a 25°)  
 OK    KABUTO PC: inverter eixo e sensibilidade horizontal valem  pitch -9.0, giro 10.0°
+OK    KABUTO PC: salto absurdo do mouse é ignorado, movimento normal continua valendo  
+OK    KABUTO PC: com o cursor solto o mouse não gira a câmera  
 OK    KABUTO PC: Botão esq., Botão dir., Q, Shift e R acionam as 5 habilidades  saíram: Botão esq., Botão dir., Q, Shift, R
 OK    KABUTO PC: habilidade em recarga não repete e a HUD marca a recusa  
 OK    KABUTO PC: anda de lado e ataca junto; ataque segue a mira  mira -94°, câmera -90°
@@ -161,20 +169,20 @@ OK    KABUTO PC: com menu aberto o teclado e o mouse não mexem na luta
 OK    KABUTO PC: Esc abre a pausa  
 OK    modo toque: teclado não move nem ataca (sem conflito entre os modos)  
 OK    partidas bot x bot terminam com vencedor  16/16
-RESULTADO: 163/163
+RESULTADO: 171/171
 pantera x pantera: venceu pantera em 11s
 pantera x golem: venceu golem em 12s
-pantera x arqueiro: venceu arqueiro em 13s
+pantera x arqueiro: venceu arqueiro em 14s
 pantera x kabuto: venceu pantera em 13s
 golem x pantera: venceu pantera em 16s
 golem x golem: venceu golem em 34s
-golem x arqueiro: venceu golem em 9s
+golem x arqueiro: venceu golem em 10s
 golem x kabuto: venceu golem em 18s
-arqueiro x pantera: venceu arqueiro em 17s
+arqueiro x pantera: venceu arqueiro em 16s
 arqueiro x golem: venceu golem em 11s
-arqueiro x arqueiro: venceu arqueiro em 15s
+arqueiro x arqueiro: venceu arqueiro em 17s
 arqueiro x kabuto: venceu kabuto em 11s
 kabuto x pantera: venceu pantera em 12s
 kabuto x golem: venceu kabuto em 21s
-kabuto x arqueiro: venceu kabuto em 12s
+kabuto x arqueiro: venceu arqueiro em 15s
 kabuto x kabuto: venceu kabuto em 21s
