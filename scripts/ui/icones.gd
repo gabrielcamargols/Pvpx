@@ -12,6 +12,20 @@ const KIT := {
 }
 
 
+## Arte pronta dos botões de habilidade (já traz moldura). Só o guerreiro (Pantera) tem por enquanto.
+const ARTE := {"pantera": ["espada", "investida", "cabo", "esquiva", "ultimate"]}
+static var _arte_cache := {}
+
+
+static func arte_do_kit(kit_id: String, i: int) -> Texture2D:
+	if not ARTE.has(kit_id):
+		return null
+	var nome: String = ARTE[kit_id][i]
+	if not _arte_cache.has(nome):
+		_arte_cache[nome] = load("res://assets/ui/guerreiro/%s.png" % nome)
+	return _arte_cache[nome]
+
+
 static func do_kit(kit_id: String, i: int) -> String:
 	return KIT.get(kit_id, KIT["pantera"])[i]
 

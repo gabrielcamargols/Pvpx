@@ -316,9 +316,21 @@ func _desenhar_slot(id: int, c: Vector2, r: float, s: float, l: Lutador) -> void
 			draw_arc(c, rr + 8.0 * s, a0, a1, 4, cg, 4.0 * s, true)
 	if l.kit.id == "golem" and id >= 1 and l.elemento == id:
 		draw_polyline(TemaUI.fechar(TemaUI.octogono(c, rr + 6.0 * s)), CORES_ELEM[id], 4.0 * s, true)
-	TemaUI.octogono_botao(self, c, rr, fundo, borda, 2.5 * s)
+	var arte := Icones.arte_do_kit(l.kit.id, id)
 	var icone := Icones.do_kit(l.kit.id, id)
-	if cd > 0.0:
+	if arte != null:
+		var tint := Color.WHITE.lightened(0.35 * aperto).lerp(Color(1, 0.5, 0.5), 0.6 if _negado[id] > 0.0 else 0.0)
+		var lado := rr * 1.82
+		draw_texture_rect(arte, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false, tint)
+		if cd > 0.0:
+			draw_colored_polygon(TemaUI.octogono(c, rr - 2.5 * s), Color(TemaUI.GRAFITE_ESCURO, 0.62))
+			var txt0 := ("%d" % ceili(cd)) if cd >= 1.0 else ("%.1f" % cd)
+			TemaUI.texto(self, c, txt0, int(24.0 * s), TemaUI.CREME, true, TemaUI.fonte_titulo())
+	else:
+		TemaUI.octogono_botao(self, c, rr, fundo, borda, 2.5 * s)
+	if arte != null:
+		pass
+	elif cd > 0.0:
 		draw_colored_polygon(TemaUI.octogono(c, rr - 2.5 * s), Color(TemaUI.GRAFITE_ESCURO, 0.62))
 		Icones.desenhar(self, icone, c, rr * 0.95, Color(cor_icone, 0.28))
 		var txt := ("%d" % ceili(cd)) if cd >= 1.0 else ("%.1f" % cd)
