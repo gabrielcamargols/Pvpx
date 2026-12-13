@@ -42,7 +42,13 @@ func pensar(dt: float) -> void:
 		_alvo_visto = o.global_position
 		_tem_visto = true
 		_sem_ver = 0.0
-		alvo = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * 0.6
+		var adianta := 0.6
+		if eu.kit.id == "tanuki":
+			# o tiro do Tanuki é lento (14 m/s) e tem 0,2 s de preparo: adianta pelo tempo real de voo
+			var dd := o.global_position - eu.global_position
+			dd.y = 0.0
+			adianta = 0.2 + dd.length() / 14.0
+		alvo = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * adianta
 	else:
 		_sem_ver += dt
 		if not _tem_visto:
@@ -54,16 +60,19 @@ func pensar(dt: float) -> void:
 	var dist := d.length() - o.kit.raio - eu.kit.raio
 	e.yaw_camera = atan2(-d.x, -d.z)
 	e.mira = alvo
+	if eu.kit.id == "tanuki":
+		# os tiros do Tanuki voam em linha reta até o ponto da mira: mira no peito, não nos pés (senão vão ao chão)
+		e.mira = alvo + Vector3.UP * (o.centro().y - o.global_position.y)
 	_troca_lado -= dt
 	if _troca_lado <= 0.0:
-		_troca_lado = rng.randf_range(1.2, 2.8)
+		_troca_lado = rng.randf_range(0.5, 1.4) if eu.kit.id == "tanuki" else rng.randf_range(1.2, 2.8)
 		_lado = -_lado
 	var ideal := 1.2
 	match eu.kit.id:
 		"arqueiro": ideal = 9.0
 		"golem": ideal = 1.4
 		"kabuto": ideal = 1.0
-		"tanuki": ideal = 7.0
+		"tanuki": ideal = 8.0
 	if eu.acao == "fogo":
 		e.mover = Vector2(0, 1)   # mira o avanço no oponente
 		return
@@ -75,7 +84,7 @@ func pensar(dt: float) -> void:
 			e.mover = Vector2.ZERO
 	elif dist > ideal + 0.8:
 		e.mover = Vector2(_lado * 0.35, 1.0)
-	elif dist < ideal - 2.5:
+	elif dist < ideal - (2.0 if eu.kit.id == "tanuki" else 2.5):
 		e.mover = Vector2(_lado * 0.6, -1.0)
 	else:
 		e.mover = Vector2(_lado, 0.0)
@@ -86,6 +95,9 @@ func pensar(dt: float) -> void:
 	if acao >= 0:
 		e.pressionado |= 1 << acao
 		_espera = lerpf(0.9, 0.25, dificuldade) + rng.randf_range(0.0, 0.35)
+		if eu.kit.id == "tanuki":
+			# atirador: o tiro básico sai assim que a recarga (0,6 s) permite; as outras ações respiram menos
+			_espera = lerpf(0.35, 0.05, dificuldade) + rng.randf_range(0.0, 0.1)
 
 
 func _pronto(i: int) -> bool:
@@ -144,19 +156,19 @@ func _escolher(dist: float, viu := true) -> int:
 			ate.y = 0.0
 			var perto := ate.normalized()
 			# Botas com Mola: foge de quem encosta (a arrancada vai na direção da câmera, então vira para trás)
-			if _pronto(3) and dist < 2.6 and eu.is_on_floor() and (atordoado_o <= 0.0) and rng.randf() < 0.6 + 0.3 * dificuldade:
+			if _pronto(3) and dist < 3.8 and eu.is_on_floor() and (atordoado_o <= 0.0) and rng.randf() < 0.8 + 0.2 * dificuldade:
 				e.yaw_camera = atan2(perto.x, perto.z)
 				return 3
 			# Bomba Invisível: planta quando o rival está perto (ela exige piso válido; senão o Lutador recusa)
-			if _pronto(4) and dist < 5.0 and rng.randf() < 0.6:
+			if _pronto(4) and dist < 7.0 and rng.randf() < 0.9:
 				return 4
 			# Bomba de Fumaça: quando machucado, joga entre os dois para quebrar a visão
 			if _pronto(1) and eu.vida < eu.kit.vida * 0.55 and dist > 2.0 and dist < 13.0:
 				e.mira = eu.global_position + perto * 2.2
 				return 1
-			if _pronto(2) and dist > 3.5 and dist < 14.0 and rng.randf() < 0.4:
+			if _pronto(2) and dist > 2.0 and dist < 14.0:
 				return 2
-			if _pronto(0) and dist < 18.0:
+			if _pronto(0) and dist < 13.5:
 				return 0
 		"arqueiro":
 			if _pronto(3) and dist < 3.0:
