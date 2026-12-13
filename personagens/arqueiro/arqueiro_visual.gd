@@ -1,164 +1,320 @@
 extends VisualBase
-## Arqueiro (Lebre) — MODELO E ANIMAÇÃO PROVISÓRIOS, gerados em código a partir de
-## docs/referencias/arqueiro_lebre.png. Substitua arqueiro_visual.tscn pelo modelo final.
+## Arqueiro (Lebre): modelo Meshy com esqueleto Mixamo (assets/arqueiro/arqueiro.fbx) e animações do
+## Pro Longbow Pack (assets/arqueiro/arqueiro_anims.res, montada por tools/montar_anims_arqueiro.gd).
+## A animação sai do esqueleto, amostrada pelo tempo de cada habilidade (acao_t), então a soltura da flecha
+## cai no instante em que o jogo cria o projétil. Arco, flecha e adaga são provisórios (código) e vão presos
+## aos ossos das mãos.
+##
+## Mapa habilidade → clipe do pack:
+##   Flecha (preparo .60)     Saque 0→1,02 s (puxa da aljava, encaixa e estica) · Solta na soltura
+##   Disparo Triplo (.12/.45) Segura + três pulsos de Solta
+##   Adaga (.07/.28)          Golpe (soco curto do pack; a adaga vai na mão direita)
+##   Esquiva Longa (salto)    Mergulho (rolamento para a frente; o lutador já vira para a direção do salto)
+##   Chuva de Flechas (.35)   Saque rápido, tronco inclinado para trás (mira para o alto) · Solta
+##   Parado/andando           Guarda / Corrida · Dano, Atordoado, Morte
 
-const PELO := Color("c98d55")
-const PELO_CLARO := Color("f1dcc0")
-const PRETO := Color("26232a")
-const VERDE := Color("3f7a3a")
-const VERDE_ESC := Color("2f5f2d")
-const OURO := Color("d6a638")
+const S := 0.9    # o FBX tem 1,9 m (com as orelhas); o lutador mede ~1,7 m
 const COURO := Color("6b4529")
-const BOTA := Color("5a463a")
+const OURO := Color("d6a638")
+const VERDE := Color("3f7a3a")
+const MAO_ARCO := "mixamorig_LeftHand"
+const MAO_CORDA := "mixamorig_RightHand"
+const ANIMS := ["Guarda", "Corrida", "Saque", "Segura", "Solta", "Golpe", "Mergulho", "Dano", "Atordoado", "Morte"]
+## Arco na mão esquerda (medido na pose de mira): o eixo do arco (Y) é o "para cima" do mundo, a flecha sai
+## pelos dedos. Todos no espaço do osso da mão.
+const ARCO_CIMA := Vector3(-0.592, 0.011, -0.806)
+const ARCO_FLECHA := Vector3(0.333, 0.927, -0.171)
+const ARCO_PUNHO := Vector3(0.0, 0.07, 0.0)
+const ESCALA_ARCO := 1.1
 
 var corpo: Node3D
-var cabeca: Node3D
-var orelhas: Array[Node3D] = []
-var braco_arco: Node3D
-var braco_corda: Node3D
-var pernas: Array[Node3D] = []
+var modelo: Node3D
+var esq: Skeleton3D
 var arco: Node3D
 var flecha_mao: Node3D
 var adaga: Node3D
-var capa: Node3D
+var corda_a: MeshInstance3D
+var corda_b: MeshInstance3D
+var _anexos := {}
+var _anims := {}
+var _faixas := {}
+var _peso_acao := 0.0
+var _ultima_acao := []
+var _t_atordoado := 0.0
+var _t_morte := 0.0
+var _ossos_tronco := []
+var _inclina := 0.0
 
 
 func _ready() -> void:
+	corpo = pivo(self, "Corpo", Vector3.ZERO)
+	modelo = load("res://assets/arqueiro/arqueiro.fbx").instantiate()
+	modelo.name = "Modelo_Arqueiro"
+	modelo.scale = Vector3.ONE * S
+	modelo.rotation_degrees.y = 180.0        # Mixamo olha para +Z; o jogo, para -Z
+	corpo.add_child(modelo)
+	_aplicar_estilo(modelo)
+	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	for n in ["mixamorig_Spine", "mixamorig_Spine1", "mixamorig_Spine2"]:
+		_ossos_tronco.append(esq.find_bone(n))
+	var lib: AnimationLibrary = load("res://assets/arqueiro/arqueiro_anims.res")
+	for n in ANIMS:
+		_preparar_anim(lib.get_animation(n), n)
+	_aplicar_pose([["Guarda", 0.0, 1.0]])
+	_montar_arco()
+	_montar_flecha_e_adaga()
+
+
+static var _mats_estilizados := {}
+
+
+func _aplicar_estilo(n: Node) -> void:
+	# cel shading + contorno, mantendo a textura de cor do modelo
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m is BaseMaterial3D and _mats_estilizados.has(m):
+				mi.set_surface_override_material(s, _mats_estilizados[m])
+			elif m is BaseMaterial3D:
+				var nm := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+				nm.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				nm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				nm.roughness = 1.0
+				nm.metallic = 0.0
+				nm.metallic_texture = null
+				nm.roughness_texture = null
+				nm.normal_enabled = false
+				nm.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.012 / S)
+				_mats_estilizados[m] = nm
+				mi.set_surface_override_material(s, nm)
+	for c in n.get_children():
+		_aplicar_estilo(c)
+
+
+func _anexo(osso: String) -> BoneAttachment3D:
+	if _anexos.has(osso):
+		return _anexos[osso]
+	var b := BoneAttachment3D.new()
+	b.name = "Anexo_" + osso
+	b.bone_name = osso
+	esq.add_child(b)
+	_anexos[osso] = b
+	return b
+
+
+## Arco recurvo provisório: no espaço do arco, Y é o comprimento, -Z é para onde a flecha vai; as pontas
+## curvam para o arqueiro (+Z) e a corda fecha o arco desse lado.
+func _montar_arco() -> void:
+	var mao := _anexo(MAO_ARCO)
+	arco = pivo(mao, "Arco_PROVISORIO", ARCO_PUNHO)
+	var y := ARCO_CIMA.normalized()
+	var z := -(ARCO_FLECHA - y * ARCO_FLECHA.dot(y)).normalized()
+	arco.basis = Basis(y.cross(z).normalized(), y, z).scaled(Vector3.ONE * ESCALA_ARCO)
 	var C := Estilo.Contorno.CAIXA
-	var w := 0.018
-	# pernas
-	for lado in [-1.0, 1.0]:
-		var p := pivo(self, "Perna" + ("D" if lado > 0 else "E"), Vector3(0.11 * lado, 0.78, 0))
-		Estilo.peca(p, Estilo.cilindro(0.065, 0.075, 0.6, 6), PRETO, Vector3(0, -0.3, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, w)
-		Estilo.peca(p, Estilo.cilindro(0.1, 0.1, 0.26, 6), BOTA, Vector3(0, -0.62, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, w)
-		Estilo.peca(p, Estilo.cilindro(0.11, 0.11, 0.05, 6), OURO, Vector3(0, -0.5, 0))
-		Estilo.peca(p, Estilo.caixa(0.16, 0.08, 0.24), BOTA, Vector3(0, -0.74, -0.05), Vector3.ZERO, C, w)
-		pernas.append(p)
-	corpo = pivo(self, "Corpo", Vector3(0, 0.78, 0))
-	# tronco: roupa preta + túnica verde com borda dourada
-	Estilo.peca(corpo, Estilo.cilindro(0.17, 0.15, 0.5, 6), PRETO, Vector3(0, 0.32, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, w)
-	Estilo.peca(corpo, Estilo.caixa(0.36, 0.42, 0.24), VERDE, Vector3(0, 0.27, -0.01), Vector3.ZERO, C, w)
-	Estilo.peca(corpo, Estilo.caixa(0.38, 0.05, 0.26), OURO, Vector3(0, 0.07, -0.01))
-	Estilo.peca(corpo, Estilo.caixa(0.38, 0.06, 0.26), COURO, Vector3(0, 0.12, -0.01))
-	Estilo.peca(corpo, Estilo.cilindro(0.035, 0.035, 0.02, 8), OURO, Vector3(0, 0.12, -0.14), Vector3(90, 0, 0))
-	Estilo.peca(corpo, Estilo.caixa(0.05, 0.55, 0.02), COURO, Vector3(0, 0.3, -0.135), Vector3(0, 0, 38))   # faixa cruzada
-	Estilo.peca(corpo, Estilo.caixa(0.05, 0.55, 0.02), COURO, Vector3(0, 0.3, 0.125), Vector3(0, 0, -38))
-	# capa curta nas costas
-	capa = pivo(corpo, "Capa", Vector3(0, 0.5, 0.12))
-	Estilo.peca(capa, Estilo.caixa(0.42, 0.38, 0.03), VERDE_ESC, Vector3(0, -0.18, 0.02), Vector3(8, 0, 0), C, w)
-	Estilo.peca(capa, Estilo.caixa(0.43, 0.04, 0.035), OURO, Vector3(0, -0.37, 0.05), Vector3(8, 0, 0))
-	# aljava
-	var alj := pivo(corpo, "Aljava", Vector3(-0.08, 0.35, 0.18))
-	alj.rotation_degrees = Vector3(0, 0, -25)
-	Estilo.peca(alj, Estilo.cilindro(0.07, 0.06, 0.42, 6), COURO, Vector3.ZERO, Vector3.ZERO, Estilo.Contorno.CILINDRO, w)
-	Estilo.peca(alj, Estilo.cilindro(0.075, 0.075, 0.04, 6), OURO, Vector3(0, 0.18, 0))
-	for i in 3:
-		Estilo.peca(alj, Estilo.prisma(0.06, 0.12, 0.02), Color(0.95, 0.93, 0.88), Vector3((i - 1) * 0.035, 0.29, 0))
-	# adaga na cintura
-	adaga = pivo(corpo, "Adaga", Vector3(0.16, 0.08, -0.06))
-	Estilo.peca(adaga, Estilo.caixa(0.03, 0.1, 0.03), COURO, Vector3.ZERO)
-	Estilo.peca(adaga, Estilo.prisma(0.05, 0.2, 0.015), Color("c9d0da"), Vector3(0, -0.15, 0), Vector3(180, 0, 0), C, 0.01)
-	# cabeça de lebre
-	cabeca = pivo(corpo, "Cabeca", Vector3(0, 0.62, 0))
-	Estilo.peca(cabeca, Estilo.esfera(0.19, 6, 4, 1.05), PELO, Vector3(0, 0.13, 0), Vector3.ZERO, Estilo.Contorno.RADIAL, w, 0.03)
-	Estilo.peca(cabeca, Estilo.esfera(0.1, 6, 3, 0.8), PELO_CLARO, Vector3(0, 0.07, -0.13))
-	for x in [-0.075, 0.075]:
-		Estilo.peca(cabeca, Estilo.esfera(0.05, 6, 3), Color(1, 1, 1), Vector3(x, 0.17, -0.155))
-		Estilo.peca(cabeca, Estilo.esfera(0.028, 5, 3), PRETO, Vector3(x, 0.17, -0.2))
-		Estilo.peca(cabeca, Estilo.caixa(0.08, 0.02, 0.02), PRETO, Vector3(x, 0.235, -0.18), Vector3(0, 0, -20 * signf(x)))
-	Estilo.peca(cabeca, Estilo.esfera(0.02, 5, 3), PRETO, Vector3(0, 0.1, -0.22))
-	for lado in [-1.0, 1.0]:
-		var o := pivo(cabeca, "Orelha", Vector3(0.08 * lado, 0.28, 0.02))
-		Estilo.peca(o, Estilo.esfera(0.06, 5, 3, 4.0), PELO, Vector3(0, 0.22, 0), Vector3.ZERO, Estilo.Contorno.RADIAL, w)
-		Estilo.peca(o, Estilo.esfera(0.035, 5, 3, 5.0), PELO_CLARO, Vector3(0, 0.22, -0.035))
-		o.rotation_degrees = Vector3(0, 0, -8 * lado)
-		orelhas.append(o)
-	orelhas[1].rotation_degrees = Vector3(0, 0, -55)   # orelha dobrada, como na referência
-	# braços
-	braco_arco = pivo(corpo, "BracoE", Vector3(-0.22, 0.5, 0))
-	braco_corda = pivo(corpo, "BracoD", Vector3(0.22, 0.5, 0))
-	for b in [braco_arco, braco_corda]:
-		Estilo.peca(b, Estilo.cilindro(0.05, 0.05, 0.42, 6), PRETO, Vector3(0, -0.21, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, w)
-		Estilo.peca(b, Estilo.cilindro(0.065, 0.065, 0.14, 6), VERDE, Vector3(0, -0.3, 0))
-		Estilo.peca(b, Estilo.cilindro(0.07, 0.07, 0.03, 6), OURO, Vector3(0, -0.37, 0))
-		Estilo.peca(b, Estilo.esfera(0.06, 5, 3), Color("6a4a35"), Vector3(0, -0.46, 0))
-	# arco recurvo na mão esquerda
-	arco = pivo(braco_arco, "Arco", Vector3(0, -0.46, 0))
 	var pts := []
 	for i in 7:
 		var a := lerpf(-1.0, 1.0, float(i) / 6.0)
-		pts.append(Vector3(0, a * 0.45, -0.18 + 0.18 * (1.0 - a * a) - (0.06 * a * a * a * a)))
+		pts.append(Vector3(0, a * 0.5, 0.18 - 0.18 * (1.0 - a * a) + 0.06 * a * a * a * a))
 	for i in 6:
 		var a3: Vector3 = pts[i]
 		var b3: Vector3 = pts[i + 1]
 		var m := (a3 + b3) * 0.5
 		var seg := Estilo.peca(arco, Estilo.caixa(0.04, a3.distance_to(b3) + 0.02, 0.05), VERDE if i in [0, 5] else COURO, m, Vector3.ZERO, C, 0.01)
-		seg.look_at_from_position(m, b3, Vector3.FORWARD)
-		seg.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	Estilo.peca(arco, Estilo.cilindro(0.035, 0.035, 0.06, 6), OURO, Vector3(0, 0.0, 0))
-	var corda := Estilo.peca(arco, Estilo.caixa(0.008, 0.9, 0.008), Color(0.95, 0.9, 0.7), Vector3(0, 0, -0.02))
-	corda.name = "Corda"
-	flecha_mao = pivo(arco, "FlechaMao", Vector3(0, 0, 0))
-	Estilo.peca(flecha_mao, Estilo.caixa(0.015, 0.015, 0.7), Color("a07850"), Vector3(0, 0, -0.25))
-	Estilo.peca(flecha_mao, Estilo.prisma(0.05, 0.08, 0.02), Color("c9d0da"), Vector3(0, 0, -0.62), Vector3(-90, 0, 0))
-	flecha_mao.visible = false
+		seg.basis = Basis(Quaternion(Vector3.UP, (b3 - a3).normalized()))
+	Estilo.peca(arco, Estilo.cilindro(0.035, 0.035, 0.1, 6), OURO, Vector3.ZERO)
+	corda_a = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), Color(0.95, 0.9, 0.7), Vector3.ZERO)
+	corda_b = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), Color(0.95, 0.9, 0.7), Vector3.ZERO)
+	_corda(Vector3(0, 0, 0.24))
 
+
+## Corda em V: das duas pontas até o ponto de encaixe (a mão da corda, quando está puxando).
+func _corda(encaixe: Vector3) -> void:
+	var topo := Vector3(0, 0.5, 0.24)
+	var base := Vector3(0, -0.5, 0.24)
+	for par in [[corda_a, topo], [corda_b, base]]:
+		var seg: MeshInstance3D = par[0]
+		var ponta: Vector3 = par[1]
+		var comp := ponta.distance_to(encaixe)
+		seg.position = (ponta + encaixe) * 0.5
+		var dir := (ponta - encaixe).normalized()
+		var rot := Basis.IDENTITY
+		if absf(dir.dot(Vector3.UP)) < 0.999:
+			rot = Basis(Quaternion(Vector3.UP, dir))
+		seg.basis = rot.scaled(Vector3(1.0, maxf(comp, 0.01), 1.0))
+
+
+func _montar_flecha_e_adaga() -> void:
+	var mao := _anexo(MAO_CORDA)
+	# flecha na mão da corda: a haste sai pelos dedos (+Y da mão)
+	flecha_mao = pivo(mao, "FlechaMao", Vector3(0.0, 0.08, 0.0))
+	flecha_mao.basis = Basis(Quaternion(Vector3(0, 0, -1), Vector3.UP))
+	Estilo.peca(flecha_mao, Estilo.caixa(0.015, 0.015, 0.75), Color("a07850"), Vector3(0, 0, -0.3))
+	Estilo.peca(flecha_mao, Estilo.prisma(0.05, 0.08, 0.02), Color("c9d0da"), Vector3(0, 0, -0.72), Vector3(-90, 0, 0))
+	Estilo.peca(flecha_mao, Estilo.prisma(0.05, 0.1, 0.012), Color("f1dcc0"), Vector3(0, 0, 0.02), Vector3(90, 0, 0))
+	flecha_mao.visible = false
+	# adaga na mão da corda durante o golpe: a lâmina sai do punho pelo lado do indicador (-Z da mão)
+	adaga = pivo(mao, "Adaga", Vector3(0.0, 0.088, 0.008))
+	adaga.basis = Basis(Quaternion(Vector3.UP, Vector3(0, 0, -1)))
+	Estilo.peca(adaga, Estilo.cilindro(0.025, 0.025, 0.14, 6), COURO, Vector3(0, 0.0, 0))
+	Estilo.peca(adaga, Estilo.caixa(0.09, 0.03, 0.04), OURO, Vector3(0, 0.08, 0))
+	Estilo.peca(adaga, Estilo.prisma(0.07, 0.3, 0.02), Color("c9d0da"), Vector3(0, 0.24, 0), Vector3.ZERO, Estilo.Contorno.CAIXA, 0.01)
+	adaga.visible = false
+
+
+# ---------------------------------------------------------------- amostragem do esqueleto
+
+func _preparar_anim(a: Animation, nome: String) -> void:
+	_anims[nome] = a
+	var lista := []
+	for t in a.get_track_count():
+		var osso := esq.find_bone(str(a.track_get_path(t).get_concatenated_subnames()))
+		if osso < 0:
+			continue
+		lista.append([osso, a.track_get_type(t), t])
+	_faixas[nome] = lista
+
+
+## Mistura de clipes: [[nome, tempo, peso], ...].
+func _amostrar(camadas: Array) -> Dictionary:
+	var out := {}
+	var acum := {}
+	for c in camadas:
+		var w: float = c[2]
+		if w <= 0.001:
+			continue
+		var a: Animation = _anims[c[0]]
+		var t: float = clampf(c[1], 0.0, a.length)
+		var pose := {}
+		for f in _faixas[c[0]]:
+			var o: int = f[0]
+			if not pose.has(o):
+				pose[o] = [esq.get_bone_rest(o).origin, esq.get_bone_rest(o).basis.get_rotation_quaternion(), Vector3.ONE]
+			match f[1]:
+				Animation.TYPE_POSITION_3D: pose[o][0] = a.position_track_interpolate(f[2], t)
+				Animation.TYPE_ROTATION_3D: pose[o][1] = a.rotation_track_interpolate(f[2], t)
+				Animation.TYPE_SCALE_3D: pose[o][2] = a.scale_track_interpolate(f[2], t)
+		for o in pose:
+			if not out.has(o):
+				out[o] = pose[o]
+				acum[o] = w
+			else:
+				var k: float = w / (acum[o] + w)
+				out[o] = [out[o][0].lerp(pose[o][0], k), (out[o][1] as Quaternion).slerp(pose[o][1], k), out[o][2].lerp(pose[o][2], k)]
+				acum[o] += w
+	return out
+
+
+func _aplicar_pose(camadas: Array) -> void:
+	var p := _amostrar(camadas)
+	for o in p:
+		esq.set_bone_pose_position(o, p[o][0])
+		esq.set_bone_pose_rotation(o, p[o][1])
+		esq.set_bone_pose_scale(o, p[o][2])
+	if absf(_inclina) > 0.001:
+		# tronco para trás: a mira vai para o alto (Chuva de Flechas)
+		for o in _ossos_tronco:
+			var q := esq.get_bone_pose_rotation(o)
+			esq.set_bone_pose_rotation(o, q * Quaternion(Vector3.RIGHT, -_inclina / _ossos_tronco.size()))
+
+
+func _dur(nome: String) -> float:
+	return (_anims[nome] as Animation).length
+
+
+# ---------------------------------------------------------------- animação por habilidade
+
+const ARCO_ESTICADO := 1.02       # Saque: instante em que a corda está esticada
+const SOLTA_VEL := 2.2            # a soltura toca mais rápida que no clipe
 
 func animar(dt: float) -> void:
 	var l := lutador
 	var t := l.acao_t
-	var mov := l.velocidade_vis
-	var passo := sin(tempo * 11.0) * minf(1.0, mov)
-	var corpo_rx := -6.0 * mov
-	var corpo_y := 0.78 + absf(passo) * 0.04
-	var corpo_ry := 0.0
-	var b_arco := Vector3(-10 + passo * 20.0, 0, -10)
-	var b_corda := Vector3(-10 - passo * 20.0, 0, 10)
-	var pe := [Vector3(passo * 35.0, 0, 0), Vector3(-passo * 35.0, 0, 0)]
-	var arco_rot := Vector3(0, 0, 0)
-	flecha_mao.visible = false
-	adaga.visible = true
+	var mov := clampf(l.velocidade_vis, 0.0, 1.0)
+	var golpe := []           # [clipe, tempo]
+	var inclina := 0.0
+	var mostra_flecha := false
+	var mostra_adaga := false
+	var puxando := 0.0
 	match l.acao:
-		"tiro", "triplo":
-			# arco à frente, braço direito puxa a corda
-			var h := l.kit.hab(0 if l.acao == "tiro" else 1)
-			var k := prog(t, 0.0, h.preparo)
-			b_arco = Vector3(90, 0, 0)
-			b_corda = Vector3(90, 0, 0).lerp(Vector3(85, 55, 0), k)
-			arco_rot = Vector3(-90, 0, 0)
-			corpo_ry = 20.0
-			flecha_mao.visible = l.fase == "preparo"
-			flecha_mao.position.z = 0.25 * k
+		"tiro":
+			var h := l.kit.basico
+			if t < h.preparo:
+				golpe = ["Saque", t / h.preparo * ARCO_ESTICADO]
+				mostra_flecha = t > 0.2
+				puxando = prog(t, 0.25, h.preparo)
+			else:
+				golpe = ["Solta", (t - h.preparo) * SOLTA_VEL]
+		"triplo":
+			var h := l.kit.h1
+			if t < h.preparo:
+				golpe = ["Segura", 0.0]
+				mostra_flecha = true
+				puxando = 1.0
+			else:
+				var ph := fposmod(t - h.preparo, 0.09)
+				var fim := h.preparo + 0.27
+				golpe = ["Solta", ph * 2.6 if t < fim else 0.25 + (t - fim) * SOLTA_VEL]
 		"adaga":
-			adaga.visible = false
-			var k := prog(t, 0, 0.07)
-			var k2 := prog(t, 0.07, 0.2)
-			b_corda = Vector3(30 + 60 * k + 10 * k2, -40 * k + 80 * k2, 0)
+			var h := l.kit.h2
+			golpe = ["Golpe", lerpf(0.14, 0.62, prog(t, 0.0, h.duracao))]
+			if t < h.preparo + 0.01:
+				golpe[1] = lerpf(0.14, 0.3, prog(t, 0.0, h.preparo))
+			mostra_adaga = true
 		"salto":
-			corpo_y = 0.78 + sin(prog(t, 0, l.kit.h3.duracao) * PI) * 0.15
-			corpo_rx = -25.0
-			pe = [Vector3(-40, 0, 0), Vector3(30, 0, 0)]
-			b_arco = Vector3(-30, 0, -30)
-			b_corda = Vector3(-30, 0, 30)
+			var h := l.kit.h3
+			var dur_voo := maxf(h.duracao, 0.5)
+			golpe = ["Mergulho", prog(t, 0.0, dur_voo) * 1.35]
 		"chuva":
-			# finca os pés e dispara para o alto
-			b_arco = Vector3(160, 0, 0)
-			b_corda = Vector3(150, 20, 0)
-			arco_rot = Vector3(-90, 0, 0)
-			corpo_rx = 15.0
-			pe = [Vector3(-15, 0, -8), Vector3(15, 0, 8)]
+			var h := l.kit.h4
+			if t < h.preparo:
+				golpe = ["Saque", t / h.preparo * ARCO_ESTICADO]
+				mostra_flecha = t > 0.1
+				puxando = prog(t, 0.1, h.preparo)
+				inclina = 0.85 * prog(t, 0.0, h.preparo)
+			else:
+				golpe = ["Solta", (t - h.preparo) * 1.0]
+				inclina = 0.85 * (1.0 - prog(t, h.preparo, h.preparo + 0.5))
 	if l.atordoado_t > 0.0:
-		corpo_rx = sin(tempo * 12.0) * 8.0
+		_t_atordoado += dt
+		golpe = ["Atordoado", _t_atordoado]
+		mostra_flecha = false
+		mostra_adaga = false
+		inclina = 0.0
+	else:
+		_t_atordoado = 0.0
 	if l.morto:
-		corpo_rx = 80.0
-		corpo_y = 0.4
-	var v := minf(1.0, 18.0 * dt)
-	corpo.rotation_degrees = corpo.rotation_degrees.lerp(Vector3(corpo_rx, corpo_ry, 0), v)
-	corpo.position.y = lerpf(corpo.position.y, corpo_y, v)
-	braco_arco.rotation_degrees = braco_arco.rotation_degrees.lerp(b_arco, minf(1.0, 24.0 * dt))
-	braco_corda.rotation_degrees = braco_corda.rotation_degrees.lerp(b_corda, minf(1.0, 24.0 * dt))
-	arco.rotation_degrees = arco.rotation_degrees.lerp(arco_rot, v)
-	for i in 2:
-		pernas[i].rotation_degrees = pernas[i].rotation_degrees.lerp(pe[i], v)
-	capa.rotation_degrees.x = lerpf(capa.rotation_degrees.x, 25.0 * mov + sin(tempo * 6.0) * 4.0, v)
-	orelhas[0].rotation_degrees.x = lerpf(orelhas[0].rotation_degrees.x, 20.0 * mov, v)
+		_t_morte += dt
+		golpe = ["Morte", _t_morte]
+		mostra_flecha = false
+		mostra_adaga = false
+		inclina = 0.0
+	else:
+		_t_morte = 0.0
+	_inclina = lerpf(_inclina, inclina, minf(1.0, 14.0 * dt))
+	# entra rápido na habilidade e solta suave para a guarda; o clipe segue tocando durante a saída
+	if not golpe.is_empty():
+		_peso_acao = minf(1.0, _peso_acao + dt / 0.05)
+		_ultima_acao = golpe
+	else:
+		_peso_acao = maxf(0.0, _peso_acao - dt / 0.2)
+		if not _ultima_acao.is_empty():
+			_ultima_acao[1] += dt
+	var loco := [["Guarda", fmod(tempo, _dur("Guarda")), 1.0 - mov],
+		["Corrida", fmod(tempo * 1.9, _dur("Corrida")), mov]]
+	var camadas := loco.duplicate()
+	if _peso_acao > 0.0 and not _ultima_acao.is_empty():
+		for c in camadas:
+			c[2] *= 1.0 - _peso_acao
+		camadas.append([_ultima_acao[0], _ultima_acao[1], _peso_acao])
+	if l.hit_t > 0.0 and not l.morto:
+		var k := clampf(l.hit_t / 0.15, 0.0, 1.0)
+		camadas.append(["Dano", (1.0 - k) * 0.3, k * 1.5])
+	_aplicar_pose(camadas)
+	flecha_mao.visible = mostra_flecha
+	adaga.visible = mostra_adaga
+	if puxando > 0.0 and mostra_flecha:
+		# a corda vai até a mão que puxa (ponto da flecha no espaço do arco)
+		_corda(arco.to_local(flecha_mao.global_position))
+	else:
+		_corda(Vector3(0, 0, 0.24))

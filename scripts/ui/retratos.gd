@@ -9,7 +9,7 @@ const ENQUADRE := {
 	# [altura do ponto de foco, distância da câmera, campo de visão]
 	"pantera": [1.42, 1.25, 30.0],
 	"golem": [1.95, 3.3, 34.0],
-	"arqueiro": [1.62, 1.35, 34.0],
+	"arqueiro": [1.42, 1.45, 34.0],
 	"kabuto": [1.78, 2.9, 34.0],
 }
 
