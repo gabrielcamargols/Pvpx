@@ -44,10 +44,10 @@ func pensar(dt: float) -> void:
 		_sem_ver = 0.0
 		var adianta := 0.6
 		if eu.kit.id == "tanuki":
-			# o tiro do Tanuki é lento (14 m/s) e tem 0,2 s de preparo: adianta pelo tempo real de voo
+			# o tiro do Tanuki é lento (velocidade do kit) e tem 0,2 s de preparo: adianta pelo tempo real de voo
 			var dd := o.global_position - eu.global_position
 			dd.y = 0.0
-			adianta = 0.2 + dd.length() / 14.0
+			adianta = 0.2 + dd.length() / eu.kit.hab(0).velocidade
 		alvo = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * adianta
 	else:
 		_sem_ver += dt
