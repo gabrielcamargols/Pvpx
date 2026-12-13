@@ -9,6 +9,7 @@ var h: Habilidade
 var aguarda_saida := false
 var consumida := false
 var quadro_plantio := 0
+var visual_id := -1
 
 static func piso_valido(l: Lutador) -> Variant:
 	if not l.is_on_floor() or l.agarrado_por != null: return null
@@ -16,7 +17,7 @@ static func piso_valido(l: Lutador) -> Variant:
 	var centro := base + l.global_basis * DIRECAO_LOCAL.normalized() * l.kit.h4.alcance
 	var espaco := l.get_world_3d().direct_space_state
 	var amostra: Dictionary
-	var raio := maxf(RAIO_DA_PECA, l.kit.h4.raio)
+	var raio := RAIO_DA_PECA   # o piso é validado sob a peça; a área de pisada (h4.raio) é maior
 	for i in 13:
 		var pos := centro
 		if i:
@@ -57,7 +58,22 @@ func armar(l: Lutador, ponto: Vector3) -> void:
 	var r := dono.oponente
 	aguarda_saida = not r.morto and r.is_on_floor() and dentro(r.global_position)
 	quadro_plantio = Engine.get_physics_frames()
+	visual_id = dono.partida.reservar_id_tanuki()
+	dono.partida.armadilha_armada(dono, visual_id, global_position)
 	evento.emit("armada", global_position)
+
+func _exit_tree() -> void:
+	if visual_id >= 0 and is_instance_valid(dono) and is_instance_valid(dono.partida) and dono.partida.is_inside_tree():
+		dono.partida.armadilha_removida(dono, visual_id)
+		visual_id = -1
+
+## Sem parede entre a peça e o ponto de pisada (um rival do outro lado de um muro não ativa).
+func visivel_de(p: Vector3) -> bool:
+	var a := global_position + Vector3.UP * .10
+	var b := Vector3(p.x, global_position.y + .10, p.z)
+	if a.distance_squared_to(b) < .0001: return true
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func dentro(p: Vector3) -> bool:
 	var d := p-global_position
@@ -77,12 +93,15 @@ func _physics_process(_dt: float) -> void:
 		aguarda_saida = dentro(fim)
 		return
 	var passou := dentro(fim)
+	var contato := fim
 	var ini := r.pes_inicio_passo
 	var curso := (fim-ini).slide(Vector3.UP)
 	if not passou and r.apoiado_inicio_passo and absf(ini.y-global_position.y)<=FOLGA_VERTICAL and curso.length_squared()>.00000001:
 		var t := clampf((global_position-ini).dot(curso)/curso.length_squared(),0.,1.)
-		passou = dentro(ini.lerp(fim,t))
+		contato = ini.lerp(fim,t)
+		passou = dentro(contato)
 	if not passou: return
+	if not visivel_de(contato): return
 	consumida = true
 	set_physics_process(false)
 	set_deferred("monitoring", false)
@@ -90,6 +109,6 @@ func _physics_process(_dt: float) -> void:
 	if rumo.length_squared()<.000001: rumo=curso
 	if rumo.length_squared()<.000001: rumo=r.frente()
 	dono._acertar(r,h.dano,h.nome,{"empurrao":rumo.normalized()*h.extra, "radial":true})
-	dono.partida.evento("impacto", {"pos":global_position,"raio":h.raio*3.,"cor":Color.SANDY_BROWN, "altura":global_position.y+.025})
+	dono.partida.evento("impacto", {"pos":global_position,"raio":h.raio*2.,"cor":Color.SANDY_BROWN, "altura":global_position.y+.025})
 	evento.emit("detonada",global_position)
 	queue_free()

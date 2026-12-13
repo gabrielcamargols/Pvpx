@@ -270,13 +270,15 @@ func casos_de_plantio():
 	l.global_position=inicio+Vector3(-2,0,1)
 	await esperar(.65)
 	verificar("interrupção após F10 e dono saindo preservam a mesma instância", is_instance_valid(planta) and planta.global_position.distance_to(previsto)<.006 and objetos.size()==1)
-	r.global_position=ponto+Vector3(.18,0,.55)
+	r.global_position=ponto+Vector3(1.60,0,.55)
+	r.pes_inicio_passo=r.global_position   # teleporte do teste não é travessia
 	r.entrada.mover=Vector2(0,1)
 	await esperar(.31)
 	r.entrada.mover=Vector2.ZERO
 	verificar("trajeto ao lado do disco passa livre",not eventos.has("detonada"))
 	var plataforma = bloco(ponto+Vector3(0,.88,0),Vector3(2,.24,2))
 	r.reiniciar(ponto+Vector3.UP*1.05,0)
+	r.pes_inicio_passo=r.global_position
 	await esperar(.4)
 	verificar("pés apoiados em outro andar passam livres",r.is_on_floor() and not eventos.has("detonada"))
 	plataforma.queue_free()
