@@ -638,7 +638,7 @@ func _tela_selecao() -> void:
 	h2.add_theme_constant_override("separation", 10)
 	v.add_child(h2)
 	_rotulo(h2, "Oponente:", 22)
-	for id in Jogo.ORDEM:
+	for id in Jogo.ELENCO_JOGAVEL:
 		var b := _botao(h2, Jogo.kit(id).nome, func(): escolha[1] = id; _tela_selecao(), 0, false, 19, 50)
 		b.theme_type_variation = "Cartao"
 		b.toggle_mode = true
