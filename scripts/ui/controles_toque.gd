@@ -4,7 +4,7 @@ extends HudCombate
 ## TemaUI/Icones). Ações, recargas, mira e placas dos lutadores vêm de HudCombate (comuns ao PC).
 ##
 ## Topo: retrato, nome e vida de cada lutador nos cantos; pausa no centro.
-## Embaixo à esquerda: joystick dinâmico. Embaixo à direita: ações em arco (básico maior,
+## Embaixo à esquerda: joystick fixo. Embaixo à direita: ações em arco (básico maior,
 ## ultimate com aro âmbar). O centro da tela e a faixa acima das ações ficam livres para a câmera.
 ##
 ## Toques: cada dedo é classificado no instante em que encosta (joystick, botão ou câmera) e mantém
@@ -99,10 +99,11 @@ func _input(ev: InputEvent) -> void:
 			if b >= 0:
 				_dedos[t.index] = {"tipo": "botao", "b": b}
 				apertar(b)
-			elif t.position.x < float(_L.get("joy_lim_x", size.x * 0.42)) and t.position.y > size.y * 0.3:
+			elif _no_joystick(t.position):
+				# joystick fixo: a base não se move; o vetor é a distância do dedo ao centro dela
 				_dedos[t.index] = {"tipo": "joy"}
-				_joy_origem = t.position
-				_joy_vetor = Vector2.ZERO
+				_joy_origem = _L["joy_base"]
+				_joy_vetor = _vetor_joy(t.position)
 			else:
 				_dedos[t.index] = {"tipo": "cam", "ult": t.position}
 		else:
@@ -115,12 +116,7 @@ func _input(ev: InputEvent) -> void:
 			return
 		var info: Dictionary = _dedos[d.index]
 		if info["tipo"] == "joy":
-			var raio: float = _L.get("joy_r", 90.0)
-			var v := (d.position - _joy_origem) / raio
-			if v.length() > 1.0:
-				_joy_origem += (d.position - _joy_origem) - v.normalized() * raio   # base acompanha o dedo
-				v = v.normalized()
-			_joy_vetor = v
+			_joy_vetor = _vetor_joy(d.position)
 		elif info["tipo"] == "cam":
 			# continua câmera mesmo passando por cima de botões. O deslocamento é medido por dedo:
 			# no navegador, `relative` de um arrasto com dois dedos pode vir calculado a partir
@@ -172,7 +168,7 @@ func _draw() -> void:
 
 func _desenhar_joystick(s: float) -> void:
 	var ativo := _tem_joy()
-	var base: Vector2 = _joy_origem if ativo else _L["joy_base"]
+	var base: Vector2 = _L["joy_base"]
 	var r: float = _L["joy_r"]
 	draw_circle(base, r, Color(TemaUI.CREME, 0.13 if ativo else 0.08))
 	draw_arc(base, r, 0, TAU, 56, Color(TemaUI.CREME, 0.55), 3.0 * s, true)
@@ -255,6 +251,20 @@ func _desenhar_recarga(c: Vector2, r: float, cd: float, total: float, s: float, 
 		return
 	draw_colored_polygon(TemaUI.octogono(c, r - 3.0 * s), Color(TemaUI.GRAFITE_ESCURO, 0.62))
 	TemaUI.texto(self, c, "%d" % ceili(cd), int(tam_base * s), TemaUI.CREME, true, TemaUI.fonte_titulo())
+
+
+## Joystick fixo: o dedo agarra o manche numa área generosa em volta da base (1,7× o raio), que nunca
+## invade os botões de ação, e o vetor é medido a partir do centro fixo da base.
+func _no_joystick(p: Vector2) -> bool:
+	var base: Vector2 = _L.get("joy_base", Vector2.ZERO)
+	var r: float = _L.get("joy_r", 90.0)
+	return p.distance_to(base) <= r * 1.7 and p.x < float(_L.get("joy_lim_x", size.x * 0.42))
+
+
+func _vetor_joy(p: Vector2) -> Vector2:
+	var base: Vector2 = _L["joy_base"]
+	var v := (p - base) / float(_L["joy_r"])
+	return v.normalized() if v.length() > 1.0 else v
 
 
 func _tem_joy() -> bool:
