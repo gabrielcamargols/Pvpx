@@ -188,7 +188,7 @@ Todos os valores ficam em `dados/pantera.tres`, `dados/golem.tres`, `dados/arque
 
 Detalhes em `docs/criterios_visuais.md`.
 
-- **Pantera:** o corpo, o rosto e o peitoral vêm do seu Blender, agora com rig (`assets/pantera/pantera_cinza_rig.glb`; o original sem rig continua em `assets/pantera/pantera_cinza.glb`). A animação sai do esqueleto, amostrada pelo tempo de cada golpe; rig completo, documentação e testes em `docs/rig/pantera/`. Ombreiras, braçadeiras, cinto, costas, saiote, botas e espada são **provisórios**, feitos em código e presos aos ossos.
+- **Pantera:** modelo do gato cavaleiro (Meshy, esqueleto Mixamo) em `assets/pantera/guerreiro.fbx`, com animações do Great Sword Pack em `assets/pantera/guerreiro_anims.res` (montadas por `tools/montar_anims_pantera.gd`). A animação sai do esqueleto, amostrada pelo tempo de cada golpe. A espada é provisória, presa à mão direita. O rig antigo (`pantera_cinza_rig.glb`) fica no repositório como referência.
 - **Abas vermelhas:** `AbaFrente` e `AbaTras` são malhas independentes, cada uma ligada a uma cadeia própria de 3 ossos (`Quadril → AbaFrente_1..3` e `Quadril → AbaTras_1..3`) dentro do `Skeleton3D` "EsqueletoAbas". Elas já balançam com o movimento.
 - **Golem e Arqueiro:** modelos e animações **provisórios**, feitos em código.
 - **Kabuto:** modelo e as 5 animações vêm do seu Blender (`Modelos/Kabuto/PvPx_Kabutomushi_Animado.glb`).
