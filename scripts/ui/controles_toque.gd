@@ -229,9 +229,21 @@ func _desenhar_botao(id: int, c: Vector2, r: float, s: float, l: Lutador) -> voi
 	# elemento ativo do Golem: contorno grosso na cor do elemento
 	if l.kit.id == "golem" and id >= 1 and l.elemento == id:
 		draw_polyline(TemaUI.fechar(TemaUI.octogono(c, rr + 7.0 * s)), CORES_ELEM[id], 5.0 * s, true)
-	TemaUI.octogono_botao(self, c, rr, fundo, borda, 3.0 * s)
+	var arte := Icones.arte_do_kit(l.kit.id, id)
 	var tam_icone := rr * (0.95 if id == 0 else 1.0)
-	if em_recarga:
+	if arte != null:
+		var tint := Color.WHITE.lightened(0.35 * aperto).lerp(Color(1, 0.5, 0.5), 0.6 if _negado[id] > 0.0 else 0.0)
+		var lado := rr * 1.82
+		draw_texture_rect(arte, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false, tint)
+		if em_recarga:
+			draw_colored_polygon(TemaUI.octogono(c, rr - 3.0 * s), Color(TemaUI.GRAFITE_ESCURO, 0.62))
+			var txt0 := ("%d" % ceili(cd)) if cd >= 1.0 else ("%.1f" % cd)
+			TemaUI.texto(self, c, txt0, int((40.0 if id == 0 else 30.0) * s), TemaUI.CREME, true, TemaUI.fonte_titulo())
+	else:
+		TemaUI.octogono_botao(self, c, rr, fundo, borda, 3.0 * s)
+	if arte != null:
+		pass
+	elif em_recarga:
 		# recarga: ícone escurecido + tempo restante grande e legível
 		draw_colored_polygon(TemaUI.octogono(c, rr - 3.0 * s), Color(TemaUI.GRAFITE_ESCURO, 0.62))
 		Icones.desenhar(self, Icones.do_kit(l.kit.id, id), c, tam_icone, Color(cor_icone, 0.28))
