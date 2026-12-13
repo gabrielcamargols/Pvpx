@@ -873,8 +873,16 @@ func _rodar() -> void:
 	print("== Partidas completas bot x bot ==")
 	var completas := 0
 	var lista := []
+	var pares := []
 	for k0 in Jogo.ORDEM:
 		for k1 in Jogo.ORDEM:
+			pares.append([k0, k1])
+	for k1 in Jogo.ORDEM + ["tanuki"]:   # o bot também joga de Tanuki
+		pares.append(["tanuki", k1])
+	for par in pares:
+		var k0: String = par[0]
+		var k1: String = par[1]
+		if true:
 			await nova(k0, k1)
 			for i in 2:
 				var bot := Bot.new()
