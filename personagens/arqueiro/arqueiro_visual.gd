@@ -2,8 +2,8 @@ extends VisualBase
 ## Arqueiro (Lebre): modelo Meshy com esqueleto Mixamo (assets/arqueiro/arqueiro.fbx) e animações do
 ## Pro Longbow Pack (assets/arqueiro/arqueiro_anims.res, montada por tools/montar_anims_arqueiro.gd).
 ## A animação sai do esqueleto, amostrada pelo tempo de cada habilidade (acao_t), então a soltura da flecha
-## cai no instante em que o jogo cria o projétil. Arco, flecha e adaga são provisórios (código) e vão presos
-## aos ossos das mãos.
+## cai no instante em que o jogo cria o projétil. Arco, aljava, flecha e adaga (Meshy) vão presos
+## aos ossos (mãos e coluna); só a corda do arco é provisória (código).
 ##
 ## Mapa habilidade → clipe do pack:
 ##   Flecha (preparo .60)     Saque 0→1,02 s (puxa da aljava, encaixa e estica) · Solta na soltura
@@ -25,7 +25,6 @@ const ANIMS := ["Guarda", "Corrida", "Saque", "Segura", "Solta", "Golpe", "Mergu
 const ARCO_CIMA := Vector3(-0.592, 0.011, -0.806)
 const ARCO_FLECHA := Vector3(0.333, 0.927, -0.171)
 const ARCO_PUNHO := Vector3(0.0, 0.07, 0.0)
-const ESCALA_ARCO := 1.1
 
 var corpo: Node3D
 var modelo: Node3D
@@ -103,35 +102,52 @@ func _anexo(osso: String) -> BoneAttachment3D:
 	return b
 
 
-## Arco recurvo provisório: no espaço do arco, Y é o comprimento, -Z é para onde a flecha vai; as pontas
-## curvam para o arqueiro (+Z) e a corda fecha o arco desse lado.
+## Adereços (Meshy): malhas compactas em metros, cada uma com sua textura. O contorno é dividido pela
+## escala para ter a mesma espessura dos outros modelos.
+func _mat_adereco(tex: String, escala: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/arqueiro/props/%s.png" % tex)
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.roughness = 1.0
+	m.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.012 / escala)
+	return m
+
+
+func _malha_adereco(pai: Node3D, nome: String, escala: float, pos := Vector3.ZERO, rot := Basis.IDENTITY) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nome
+	mi.mesh = load("res://assets/arqueiro/props/%s.res" % nome.to_lower())
+	mi.material_override = _mat_adereco(nome.to_lower(), escala)
+	mi.basis = rot.scaled(Vector3.ONE * escala)
+	mi.position = pos
+	pai.add_child(mi)
+	return mi
+
+
+## Arco (emerald ranger): na malha, Y é o comprimento e +X é para onde a flecha vai (as pontas curvam para -X,
+## do lado do arqueiro). No espaço do arco do jogo a flecha vai para -Z, então a malha gira 90° em Y.
+## A malha não traz corda: a corda é provisória (dois fios das pontas até a mão que puxa).
+const ESCALA_ARCO_MALHA := 9.4
+const PONTA_ARCO := Vector3(0, 0.55, 0.11)    # ponta de cima da malha, no espaço do arco
+
 func _montar_arco() -> void:
 	var mao := _anexo(MAO_ARCO)
-	arco = pivo(mao, "Arco_PROVISORIO", ARCO_PUNHO)
+	arco = pivo(mao, "Arco", ARCO_PUNHO)
 	var y := ARCO_CIMA.normalized()
 	var z := -(ARCO_FLECHA - y * ARCO_FLECHA.dot(y)).normalized()
-	arco.basis = Basis(y.cross(z).normalized(), y, z).scaled(Vector3.ONE * ESCALA_ARCO)
-	var C := Estilo.Contorno.CAIXA
-	var pts := []
-	for i in 7:
-		var a := lerpf(-1.0, 1.0, float(i) / 6.0)
-		pts.append(Vector3(0, a * 0.5, 0.18 - 0.18 * (1.0 - a * a) + 0.06 * a * a * a * a))
-	for i in 6:
-		var a3: Vector3 = pts[i]
-		var b3: Vector3 = pts[i + 1]
-		var m := (a3 + b3) * 0.5
-		var seg := Estilo.peca(arco, Estilo.caixa(0.04, a3.distance_to(b3) + 0.02, 0.05), VERDE if i in [0, 5] else COURO, m, Vector3.ZERO, C, 0.01)
-		seg.basis = Basis(Quaternion(Vector3.UP, (b3 - a3).normalized()))
-	Estilo.peca(arco, Estilo.cilindro(0.035, 0.035, 0.1, 6), OURO, Vector3.ZERO)
-	corda_a = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), Color(0.95, 0.9, 0.7), Vector3.ZERO)
-	corda_b = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), Color(0.95, 0.9, 0.7), Vector3.ZERO)
-	_corda(Vector3(0, 0, 0.24))
+	arco.basis = Basis(y.cross(z).normalized(), y, z)
+	_malha_adereco(arco, "Arco", ESCALA_ARCO_MALHA, Vector3.ZERO, Basis(Vector3.UP, PI * 0.5))
+	var fio := Color(0.95, 0.9, 0.7)
+	corda_a = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), fio, Vector3.ZERO)
+	corda_b = Estilo.peca(arco, Estilo.caixa(0.008, 1.0, 0.008), fio, Vector3.ZERO)
+	_corda(Vector3(0, 0, PONTA_ARCO.z))
 
 
 ## Corda em V: das duas pontas até o ponto de encaixe (a mão da corda, quando está puxando).
 func _corda(encaixe: Vector3) -> void:
-	var topo := Vector3(0, 0.5, 0.24)
-	var base := Vector3(0, -0.5, 0.24)
+	var topo := PONTA_ARCO
+	var base := Vector3(0, -PONTA_ARCO.y, PONTA_ARCO.z)
 	for par in [[corda_a, topo], [corda_b, base]]:
 		var seg: MeshInstance3D = par[0]
 		var ponta: Vector3 = par[1]
@@ -144,21 +160,32 @@ func _corda(encaixe: Vector3) -> void:
 		seg.basis = rot.scaled(Vector3(1.0, maxf(comp, 0.01), 1.0))
 
 
+## Medido no esqueleto (pose de guarda): para trás, para cima e para a direita do personagem, no espaço do osso.
+const COSTAS_OSSO := Vector3(-0.834, -0.274, -0.478)
+const CIMA_OSSO := Vector3(-0.118, 0.937, -0.329)
+const DIREITA_OSSO := Vector3(-0.538, 0.218, 0.814)
+const ESCALA_ALJAVA := 4.2
+const ESCALA_FLECHA := 0.75
+const ESCALA_ADAGA := 2.6
+
 func _montar_flecha_e_adaga() -> void:
+	# aljava nas costas, inclinada para o ombro direito, presa à coluna
+	var coluna := _anexo("mixamorig_Spine2")
+	var cima := (CIMA_OSSO + DIREITA_OSSO * 0.3).normalized()
+	var costas := COSTAS_OSSO.normalized()
+	var z := -(costas - cima * costas.dot(cima)).normalized()
+	var alj := pivo(coluna, "Aljava_Pivo", costas * 0.2 - CIMA_OSSO * 0.03)
+	alj.basis = Basis(cima.cross(z).normalized(), cima, z)
+	_malha_adereco(alj, "Aljava", ESCALA_ALJAVA, Vector3(0, -0.06 * ESCALA_ALJAVA, 0))
 	var mao := _anexo(MAO_CORDA)
-	# flecha na mão da corda: a haste sai pelos dedos (+Y da mão)
+	# flecha na mão da corda: a haste sai pelos dedos (+Y da mão); a ponta (cristal) fica em +Y da malha
 	flecha_mao = pivo(mao, "FlechaMao", Vector3(0.0, 0.08, 0.0))
-	flecha_mao.basis = Basis(Quaternion(Vector3(0, 0, -1), Vector3.UP))
-	Estilo.peca(flecha_mao, Estilo.caixa(0.015, 0.015, 0.75), Color("a07850"), Vector3(0, 0, -0.3))
-	Estilo.peca(flecha_mao, Estilo.prisma(0.05, 0.08, 0.02), Color("c9d0da"), Vector3(0, 0, -0.72), Vector3(-90, 0, 0))
-	Estilo.peca(flecha_mao, Estilo.prisma(0.05, 0.1, 0.012), Color("f1dcc0"), Vector3(0, 0, 0.02), Vector3(90, 0, 0))
+	_malha_adereco(flecha_mao, "Flecha", ESCALA_FLECHA, Vector3(0, 0.5 * ESCALA_FLECHA, 0))
 	flecha_mao.visible = false
 	# adaga na mão da corda durante o golpe: a lâmina sai do punho pelo lado do indicador (-Z da mão)
 	adaga = pivo(mao, "Adaga", Vector3(0.0, 0.088, 0.008))
 	adaga.basis = Basis(Quaternion(Vector3.UP, Vector3(0, 0, -1)))
-	Estilo.peca(adaga, Estilo.cilindro(0.025, 0.025, 0.14, 6), COURO, Vector3(0, 0.0, 0))
-	Estilo.peca(adaga, Estilo.caixa(0.09, 0.03, 0.04), OURO, Vector3(0, 0.08, 0))
-	Estilo.peca(adaga, Estilo.prisma(0.07, 0.3, 0.02), Color("c9d0da"), Vector3(0, 0.24, 0), Vector3.ZERO, Estilo.Contorno.CAIXA, 0.01)
+	_malha_adereco(adaga, "Adaga", ESCALA_ADAGA, Vector3(0, 0.045 * ESCALA_ADAGA, 0))
 	adaga.visible = false
 
 
@@ -317,4 +344,4 @@ func animar(dt: float) -> void:
 		# a corda vai até a mão que puxa (ponto da flecha no espaço do arco)
 		_corda(arco.to_local(flecha_mao.global_position))
 	else:
-		_corda(Vector3(0, 0, 0.24))
+		_corda(Vector3(0, 0, PONTA_ARCO.z))
