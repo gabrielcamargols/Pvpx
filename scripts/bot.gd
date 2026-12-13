@@ -63,6 +63,7 @@ func pensar(dt: float) -> void:
 		"arqueiro": ideal = 9.0
 		"golem": ideal = 1.4
 		"kabuto": ideal = 1.0
+		"tanuki": ideal = 7.0
 	if eu.acao == "fogo":
 		e.mover = Vector2(0, 1)   # mira o avanço no oponente
 		return
@@ -136,6 +137,26 @@ func _escolher(dist: float, viu := true) -> int:
 			if _pronto(1) and dist > 2.0 and dist < 6.0:
 				return 1          # Tachiai fecha a distância
 			if dist < 2.0:
+				return 0
+		"tanuki":
+			var e := eu.entrada
+			var ate := eu.oponente.global_position - eu.global_position
+			ate.y = 0.0
+			var perto := ate.normalized()
+			# Botas com Mola: foge de quem encosta (a arrancada vai na direção da câmera, então vira para trás)
+			if _pronto(3) and dist < 2.6 and eu.is_on_floor() and (atordoado_o <= 0.0) and rng.randf() < 0.6 + 0.3 * dificuldade:
+				e.yaw_camera = atan2(perto.x, perto.z)
+				return 3
+			# Bomba Invisível: planta quando o rival está perto (ela exige piso válido; senão o Lutador recusa)
+			if _pronto(4) and dist < 5.0 and rng.randf() < 0.6:
+				return 4
+			# Bomba de Fumaça: quando machucado, joga entre os dois para quebrar a visão
+			if _pronto(1) and eu.vida < eu.kit.vida * 0.55 and dist > 2.0 and dist < 13.0:
+				e.mira = eu.global_position + perto * 2.2
+				return 1
+			if _pronto(2) and dist > 3.5 and dist < 14.0 and rng.randf() < 0.4:
+				return 2
+			if _pronto(0) and dist < 18.0:
 				return 0
 		"arqueiro":
 			if _pronto(3) and dist < 3.0:
