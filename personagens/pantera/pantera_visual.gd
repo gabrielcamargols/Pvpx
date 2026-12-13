@@ -18,7 +18,8 @@ const PUNHO_CRISTAL_Y := -1.25
 const ROLAGEM_ESPADA := 0.0
 ## A lâmina sai da mão direita ao longo de -Z do osso (o punho segura a espada nesse eixo).
 const LAMINA_NA_MAO := Vector3(0, 0, -1)
-const DESLOC_PUNHO := Vector3(0, 0, 0.02)
+## Centro do punho fechado, no espaço do osso da mão: os dedos saem em +Y e se alinham em Z (o punho segura em Z).
+const DESLOC_PUNHO := Vector3(0.0, 0.088, 0.008)
 const MAO := "mixamorig_RightHand"
 const ANIMS := ["Guarda", "Corrida", "Espada", "Cabo", "Investida", "Esquiva_Esq", "Esquiva_Dir", "Carga", "Giro",
 	"Dano", "Atordoado", "Morte"]
