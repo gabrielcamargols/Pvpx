@@ -10,7 +10,12 @@ const S := 0.895   # o FBX tem 1,9 m de altura; o lutador mede 1,7 m
 const ACO_ESCURO := Color("3c4350")
 const LAMINA := Color("b9c4d2")
 const PUNHO := Color("4a3328")
-const ESCALA_ESPADA := 1.25
+const ESCALA_ESPADA := 1.0
+## Espada de cristal (Meshy "Crystal Vanguard"): malha com 3,05 m e empunhadura em y≈-1,25; reduzida para ~1,25 m.
+const ESCALA_CRISTAL := 0.46
+const PUNHO_CRISTAL_Y := -1.25
+## Giro da lâmina em torno do próprio eixo (a face larga fica para o lado do corpo ou para a frente).
+const ROLAGEM_ESPADA := 0.0
 ## A lâmina sai da mão direita ao longo de -Z do osso (o punho segura a espada nesse eixo).
 const LAMINA_NA_MAO := Vector3(0, 0, -1)
 const DESLOC_PUNHO := Vector3(0, 0, 0.02)
@@ -49,8 +54,9 @@ func _ready() -> void:
 	_aplicar_pose([["Guarda", 0.0, 1.0]])
 	braco_espada = _anexo(MAO)
 	espada = pivo(braco_espada, "Espada_PROVISORIA", DESLOC_PUNHO)
-	espada.basis = Basis(Quaternion(Vector3.UP, LAMINA_NA_MAO.normalized())).scaled(Vector3.ONE * ESCALA_ESPADA)
-	_espada(espada)
+	espada.basis = Basis(Quaternion(Vector3.UP, LAMINA_NA_MAO.normalized())) * Basis(Vector3.UP, ROLAGEM_ESPADA)
+	espada.scale = Vector3.ONE * ESCALA_ESPADA
+	_espada_cristal(espada)
 
 
 ## Materiais estilizados, compartilhados por todas as Panteras (evita cópia por instância).
@@ -79,6 +85,29 @@ func _aplicar_estilo(n: Node) -> void:
 				mi.set_surface_override_material(s, nm)
 	for c in n.get_children():
 		_aplicar_estilo(c)
+
+
+func _espada_cristal(e: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "EspadaCristal"
+	mi.mesh = load("res://assets/pantera/espada_cristal.res")
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/pantera/espada_cristal.png")
+	m.roughness = 0.6
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.012 / ESCALA_CRISTAL)
+	mi.material_override = m
+	mi.scale = Vector3.ONE * ESCALA_CRISTAL
+	mi.position = Vector3(0, -PUNHO_CRISTAL_Y * ESCALA_CRISTAL, 0)   # empunhadura na origem da mão
+	e.add_child(mi)
+	brilho = Estilo.peca(e, Estilo.esfera(0.16, 6, 3), Color(1.0, 0.35, 0.2), Vector3(0, 0.72, 0))
+	var mb := StandardMaterial3D.new()
+	mb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mb.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mb.albedo_color = Color(1.0, 0.4, 0.2, 0.0)
+	brilho.material_override = mb
+	brilho.scale = Vector3(1.2, 5.0, 1.2)
 
 
 func _espada(e: Node3D) -> void:
