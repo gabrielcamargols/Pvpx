@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://d3si1bqgm7t4g"
+path="res://.godot/imported/Light.efkefc-1c5f6e079f036c538e85c7a30ca2078f.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material2/Light.efkefc"
+dest_files=["res://.godot/imported/Light.efkefc-1c5f6e079f036c538e85c7a30ca2078f.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cnat3csbgfcbn"
+path="res://.godot/imported/Simple_Sprite_Fixed.efkefc-d492919d833e328bb4749b694448447a.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/Simple_Sprite_Fixed.efkefc"
+dest_files=["res://.godot/imported/Simple_Sprite_Fixed.efkefc-d492919d833e328bb4749b694448447a.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

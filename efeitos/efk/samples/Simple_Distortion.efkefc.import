@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://btc1hp6f1cu3l"
+path="res://.godot/imported/Simple_Distortion.efkefc-1c50cbbb4ca14e8ad64b3e52ad0fc6ce.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/Simple_Distortion.efkefc"
+dest_files=["res://.godot/imported/Simple_Distortion.efkefc-1c50cbbb4ca14e8ad64b3e52ad0fc6ce.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

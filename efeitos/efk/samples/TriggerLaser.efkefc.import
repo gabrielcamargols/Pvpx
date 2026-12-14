@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://choronuxiknr"
+path="res://.godot/imported/TriggerLaser.efkefc-5c58fbd452faf04e1dc434e00f23ee6e.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/TriggerLaser.efkefc"
+dest_files=["res://.godot/imported/TriggerLaser.efkefc-5c58fbd452faf04e1dc434e00f23ee6e.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

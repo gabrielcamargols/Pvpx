@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dgkixf1qsj18y"
+path="res://.godot/imported/ef_ice02.efkefc-f7934cf3dc4848c09566c5aedf6fe466.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material3/ef_ice02.efkefc"
+dest_files=["res://.godot/imported/ef_ice02.efkefc-f7934cf3dc4848c09566c5aedf6fe466.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

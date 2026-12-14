@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cbf33qgr5ku3k"
+path="res://.godot/imported/ef_fire02.efkefc-7791e597f87759854fd342446f2e30d6.res"
+
+[deps]
+
+source_file="res://efeitos/efk/effect-materials/ef_fire02.efkefc"
+dest_files=["res://.godot/imported/ef_fire02.efkefc-7791e597f87759854fd342446f2e30d6.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

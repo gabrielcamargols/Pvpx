@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bed1126g1jumj"
+path="res://.godot/imported/Plane.efkefc-a65328e8db70a8c6f8cf7bd7fbc098a8.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/Plane.efkefc"
+dest_files=["res://.godot/imported/Plane.efkefc-a65328e8db70a8c6f8cf7bd7fbc098a8.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

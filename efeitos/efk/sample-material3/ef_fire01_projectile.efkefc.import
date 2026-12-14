@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://wfjiwqc6xuo7"
+path="res://.godot/imported/ef_fire01_projectile.efkefc-d8e4d839892732ee0d0ad83b86d7efcb.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material3/ef_fire01_projectile.efkefc"
+dest_files=["res://.godot/imported/ef_fire01_projectile.efkefc-d8e4d839892732ee0d0ad83b86d7efcb.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://c6nq0x5en6by3"
+path="res://.godot/imported/Falloff.efkefc-7e6704cbe6ffc706b142e5a509634bb1.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/Falloff.efkefc"
+dest_files=["res://.godot/imported/Falloff.efkefc-7e6704cbe6ffc706b142e5a509634bb1.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

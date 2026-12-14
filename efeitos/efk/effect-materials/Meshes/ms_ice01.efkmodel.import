@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://dc167rv2hyfsv"
+path="res://.godot/imported/ms_ice01.efkmodel-47187e9d53fecee40ac6888aa9672c46.res"
+
+[deps]
+
+source_file="res://efeitos/efk/effect-materials/Meshes/ms_ice01.efkmodel"
+dest_files=["res://.godot/imported/ms_ice01.efkmodel-47187e9d53fecee40ac6888aa9672c46.res"]
+
+[params]
+
+compress=true

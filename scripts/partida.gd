@@ -407,7 +407,7 @@ func criar_flecha(dono: Lutador, dir: Vector3, h: Habilidade) -> void:
 	var origem := dono.global_position + Vector3.UP * 1.1 + dir * 0.5
 	_novo({"tipo": "flecha", "pos": origem, "vel": dir.normalized() * h.velocidade, "dono": dono.indice,
 		"dano": h.dano, "restante": h.alcance, "nome": "flecha"})
-	evento("disparo", {"pos": origem})
+	evento("disparo", {"pos": origem, "dir": dir.normalized()})
 
 
 func criar_onda(dono: Lutador, h: Habilidade, forte: bool, mult: float) -> void:
@@ -441,6 +441,7 @@ func _simular_proj(dt: float) -> void:
 						if not alvo.morto:
 							lutadores[p["dono"]]._registrar_acerto("flecha")
 							alvo.receber_dano(p["dano"], lutadores[p["dono"]], {"empurrao": passo.normalized() * 1.5})
+							evento("flecha_acerto", {"pos": r["position"], "dir": -passo.normalized()})
 					else:
 						evento("bloqueio", {"pos": r["position"]})
 					remover.append(p)
@@ -549,6 +550,8 @@ func _criar_visual_proj(tipo: String, p: Dictionary) -> Node3D:
 				Estilo.peca(f, Estilo.prisma(0.08, 0.14, 0.02), Color("e8ecf2"), Vector3(0, -0.4, 0), Vector3(180, 0, 0))
 				f.visible = false
 				flechas.add_child(f)
+	if tipo == "flecha":
+		Vfx.anexar(n, "flecha_rastro")
 	n.set_meta("tipo", tipo)
 	return n
 
@@ -592,6 +595,11 @@ func _atualizar_visual_proj(p: Dictionary, dt: float) -> void:
 					var a := float(i) * 2.399
 					var rr := r * sqrt(fmod(i * 0.618, 1.0))
 					f.position = Vector3(cos(a) * rr, 9.0 * (1.0 - fase), sin(a) * rr)
+					if i % 3 == 0:
+						var ult: float = n.get_meta("fase_%d" % i, 0.0)
+						if fase < ult:
+							Vfx.tocar(self, "chuva_impacto", n.global_position + f.position * Vector3(1, 0, 1))
+						n.set_meta("fase_%d" % i, fase)
 
 
 func _malha_anel(r_ext: float, r_int: float, n := 40) -> ArrayMesh:
@@ -684,8 +692,21 @@ func _tratar_evento(tipo: String, d: Dictionary) -> void:
 			_anel_impacto(d["pos"], d["raio"], d["cor"], d.get("altura",.1))
 		"bloqueio":
 			_faiscas(d["pos"], Color(0.9, 0.9, 1.0))
+			Vfx.tocar(self, "flecha_parede", d["pos"])
+		"flecha_acerto":
+			Vfx.tocar(self, "flecha_acerto", d["pos"], d.get("dir", Vector3.ZERO))
+		"arq_adaga":
+			Vfx.tocar(self, "adaga_corte", d["pos"], d["dir"])
+		"arq_salto":
+			Vfx.tocar(self, "salto_inicio", d["pos"])
+		"chuva_zona":
+			var z := Vfx.tocar(self, "chuva_zona", d["pos"])
+			if z != null:
+				z.scale = Vector3(0.85, 0.2, 0.85) * float(d["raio"])
 		"pouso":
 			_anel_impacto(lutadores[d["quem"]].global_position, 1.0, Color(0.5, 1.0, 0.5))
+			if lutadores[d["quem"]].kit.id == "arqueiro":
+				Vfx.tocar(self, "salto_pouso", lutadores[d["quem"]].global_position)
 		"elemento":
 			if d["elemento"] > 0:
 				var cores := [Color.WHITE, Color("f0a020"), Color("4aa0ff"), Color("30e0e0"), Color("ff3a20")]
