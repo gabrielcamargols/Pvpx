@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://ctrl6o83gn10e"
+path="res://.godot/imported/AlphaCutoff.efkmat-5fc66d2c55f5b64b0836d29507a6cd87.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/Materials/AlphaCutoff.efkmat"
+dest_files=["res://.godot/imported/AlphaCutoff.efkmat-5fc66d2c55f5b64b0836d29507a6cd87.res"]
+
+[params]
+
+compress=true

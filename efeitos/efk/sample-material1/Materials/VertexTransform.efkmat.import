@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://drw2red15fc8j"
+path="res://.godot/imported/VertexTransform.efkmat-1f936ee67ebc36097bf1e332f4fa4926.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/Materials/VertexTransform.efkmat"
+dest_files=["res://.godot/imported/VertexTransform.efkmat-1f936ee67ebc36097bf1e332f4fa4926.res"]
+
+[params]
+
+compress=true

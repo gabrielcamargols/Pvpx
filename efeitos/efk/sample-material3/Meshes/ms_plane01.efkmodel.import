@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://dslfsr7jhvekw"
+path="res://.godot/imported/ms_plane01.efkmodel-49e23246c52576b7fff1524c73bfc972.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material3/Meshes/ms_plane01.efkmodel"
+dest_files=["res://.godot/imported/ms_plane01.efkmodel-49e23246c52576b7fff1524c73bfc972.res"]
+
+[params]
+
+compress=true

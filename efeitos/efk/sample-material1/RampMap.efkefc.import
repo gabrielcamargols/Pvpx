@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dfvr8qx1eauv"
+path="res://.godot/imported/RampMap.efkefc-55fbddd2f93e3fa98da57ea28368b1fb.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/RampMap.efkefc"
+dest_files=["res://.godot/imported/RampMap.efkefc-55fbddd2f93e3fa98da57ea28368b1fb.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

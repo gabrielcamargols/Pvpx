@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://chmluvq7p4fal"
+path="res://.godot/imported/Unlit.efkmat-af2218583be714e3864b72a9cc3039bd.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/Materials/Unlit.efkmat"
+dest_files=["res://.godot/imported/Unlit.efkmat-af2218583be714e3864b72a9cc3039bd.res"]
+
+[params]
+
+compress=true

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dejwtsfdfxjnq"
+path="res://.godot/imported/Simple_Track1.efkefc-9c468a9b8fbc23880d3f1778f65afe88.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/Simple_Track1.efkefc"
+dest_files=["res://.godot/imported/Simple_Track1.efkefc-9c468a9b8fbc23880d3f1778f65afe88.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

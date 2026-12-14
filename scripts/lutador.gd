@@ -320,6 +320,7 @@ func tentar(i: int) -> bool:
 						d = -frente()
 					dados["dir"] = d.normalized()
 					velocity.y = 6.0
+					partida.evento("arq_salto", {"pos": global_position})
 				4:
 					_mirar_camera()
 					var m := entrada.mira
@@ -509,6 +510,8 @@ func _tick_acao(dt: float) -> void:
 			_mover_livre(dt, 0.35, false)
 			if fase == "preparo" and t >= h.preparo:
 				_fase("golpe")
+				if kit.id == "arqueiro":
+					partida.evento("arq_adaga", {"pos": global_position + Vector3.UP * 0.9 + frente() * 0.9, "dir": frente()})
 				if no_cone(h.alcance, h.angulo):
 					_acertar(oponente, h.dano * mult(0), acao, {"empurrao": frente() * 3.0})
 			if t >= h.duracao:
@@ -782,6 +785,7 @@ func _tick_acao(dt: float) -> void:
 			if fase == "preparo" and t >= h.preparo:
 				_fase("disparo")
 				partida.criar_chuva(self, dados["mira"], h)
+				partida.evento("chuva_zona", {"pos": dados["mira"], "raio": h.raio})
 			if t >= h.preparo + 0.65:
 				terminar_acao()
 		_:

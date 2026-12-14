@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://nvr8705o6dmw"
+path="res://.godot/imported/ms_tornado03.efkmodel-038dfb4b26d0aa4445b8c07ebd16913f.res"
+
+[deps]
+
+source_file="res://efeitos/efk/effect-materials/Meshes/ms_tornado03.efkmodel"
+dest_files=["res://.godot/imported/ms_tornado03.efkmodel-038dfb4b26d0aa4445b8c07ebd16913f.res"]
+
+[params]
+
+compress=true

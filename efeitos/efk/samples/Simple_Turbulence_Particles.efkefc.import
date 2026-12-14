@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cs6xhe7uqoxdn"
+path="res://.godot/imported/Simple_Turbulence_Particles.efkefc-6b64306bbcf7bf18239daa5d5963e012.res"
+
+[deps]
+
+source_file="res://efeitos/efk/samples/Simple_Turbulence_Particles.efkefc"
+dest_files=["res://.godot/imported/Simple_Turbulence_Particles.efkefc-6b64306bbcf7bf18239daa5d5963e012.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

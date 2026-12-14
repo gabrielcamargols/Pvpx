@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://ce76w78wwf8d6"
+path="res://.godot/imported/PolarCoords.efkmat-3e3514a93033cac4bb1230d4afb0f217.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material1/Materials/PolarCoords.efkmat"
+dest_files=["res://.godot/imported/PolarCoords.efkmat-3e3514a93033cac4bb1230d4afb0f217.res"]
+
+[params]
+
+compress=true

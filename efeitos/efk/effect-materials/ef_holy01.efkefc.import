@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://ciptt1hrdoy7s"
+path="res://.godot/imported/ef_holy01.efkefc-21a202813ef9043756035c16e0e6a3f1.res"
+
+[deps]
+
+source_file="res://efeitos/efk/effect-materials/ef_holy01.efkefc"
+dest_files=["res://.godot/imported/ef_holy01.efkefc-21a202813ef9043756035c16e0e6a3f1.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

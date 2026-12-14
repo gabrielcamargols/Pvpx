@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://bn87dhb3tsgre"
+path="res://.godot/imported/mt_wind03_tornado01.efkmat-42d9cbf76cf627d95139758976c9b6b5.res"
+
+[deps]
+
+source_file="res://efeitos/efk/sample-material3/Materials/mt_wind03_tornado01.efkmat"
+dest_files=["res://.godot/imported/mt_wind03_tornado01.efkmat-42d9cbf76cf627d95139758976c9b6b5.res"]
+
+[params]
+
+compress=true
