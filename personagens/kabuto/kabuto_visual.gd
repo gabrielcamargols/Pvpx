@@ -34,8 +34,9 @@ func _ready() -> void:
 	modelo.name = "Modelo_Blender"
 	modelo.scale = Vector3.ONE * S
 	corpo.add_child(modelo)
-	_estilo(modelo)
 	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	_trocar_malha()
+	_estilo(modelo)
 	var ap: AnimationPlayer = modelo.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in ANIMS:
 		_preparar(ap.get_animation(n), n)
@@ -44,6 +45,23 @@ func _ready() -> void:
 	for n in ["Quadril", "Coxa.L", "Coxa.R", "Canela.L", "Canela.R", "Pe.L", "Pe.R", "Coluna"]:
 		_ossos[n] = esq.find_bone(n)
 	_aplicar([["Base_Baixa_Sumo", 0.0, 1.0]])
+
+
+## O modelo novo (assets/kabuto/kabuto_novo.res) veio sem rig: foi alinhado ao esqueleto do GLB e herdou os pesos de pele
+## da malha antiga (tools/kabuto_pesos.py). As malhas antigas saem; o esqueleto e as animações continuam os do GLB.
+func _trocar_malha() -> void:
+	var pele: Skin = null
+	for mi in modelo.find_children("*", "MeshInstance3D", true, false):
+		if pele == null and mi.name == "Corpo e quitina":
+			pele = (mi as MeshInstance3D).skin
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	var novo := MeshInstance3D.new()
+	novo.name = "Corpo_novo"
+	novo.mesh = load("res://assets/kabuto/kabuto_novo.res")
+	esq.add_child(novo)
+	novo.skin = pele
+	novo.skeleton = NodePath("..")
 
 
 ## Cel shading + contorno nos materiais do Blender (cores mantidas). Compartilhados entre instâncias.
