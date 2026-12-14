@@ -21,12 +21,19 @@ const LAMINA_NA_MAO := Vector3(0, 0, -1)
 ## Centro do punho fechado, no espaço do osso da mão: os dedos saem em +Y e se alinham em Z (o punho segura em Z).
 const DESLOC_PUNHO := Vector3(0.0, 0.088, 0.008)
 const MAO := "mixamorig_RightHand"
+## Deslocamento do cabo ao longo da lâmina, a partir do meio das duas palmas.
+const OFFSET_CABO := 0.0
+const MAO_ESQ := "mixamorig_LeftHand"
+## Centro da palma esquerda no espaço do osso da mão esquerda (espelho do direito).
+const DESLOC_PUNHO_ESQ := Vector3(0.0, 0.088, -0.008)
 const ANIMS := ["Guarda", "Corrida", "Espada", "Cabo", "Investida", "Esquiva_Esq", "Esquiva_Dir", "Carga", "Giro",
 	"Dano", "Atordoado", "Morte"]
 
 var corpo: Node3D
 var modelo: Node3D
 var braco_espada: Node3D
+var _osso_dir := -1
+var _osso_esq := -1
 var espada: Node3D
 var brilho: MeshInstance3D
 var esq: Skeleton3D
@@ -49,6 +56,8 @@ func _ready() -> void:
 	_aplicar_estilo(modelo)
 	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
 	_osso_quadril = esq.find_bone("mixamorig_Hips")
+	_osso_dir = esq.find_bone(MAO)
+	_osso_esq = esq.find_bone(MAO_ESQ)
 	var lib: AnimationLibrary = load("res://assets/pantera/guerreiro_anims.res")
 	for n in ANIMS:
 		_preparar_anim(lib.get_animation(n), n)
@@ -305,4 +314,40 @@ func animar(dt: float) -> void:
 		var k := clampf(l.hit_t / 0.15, 0.0, 1.0)
 		camadas.append(["Dano", (1.0 - k) * 0.35, k * 1.5])
 	_aplicar_pose(camadas)
+	_empunhar_com_duas_maos()
 	(brilho.material_override as StandardMaterial3D).albedo_color.a = 0.55 * g * (0.8 + 0.2 * sin(tempo * 30.0))
+
+
+## Espada de duas mãos: o eixo da lâmina passa pelas duas palmas (a esquerda embaixo, a direita acima) e o cabo
+## fica entre elas. Quando as mãos quase se encostam (o eixo some), volta para a empunhadura de uma mão.
+func _empunhar_com_duas_maos() -> void:
+	var rd := _fk(_osso_dir)
+	var re := _fk(_osso_esq)
+	var pd: Vector3 = rd * DESLOC_PUNHO
+	var pe: Vector3 = re * DESLOC_PUNHO_ESQ
+	var antigo := Transform3D(rd.basis.orthonormalized() * espada_base(), pd)
+	var d := pd - pe
+	var w := smoothstep(0.10, 0.17, d.length())
+	if w <= 0.0:
+		espada.transform = rd.affine_inverse() * antigo
+		return
+	var y_antigo: Vector3 = antigo.basis.y
+	var rot := Basis(Quaternion(y_antigo.normalized(), d.normalized()))
+	var novo := Transform3D(rot * antigo.basis, (pd + pe) * 0.5 + d.normalized() * OFFSET_CABO)
+	var q := antigo.basis.get_rotation_quaternion().slerp(novo.basis.get_rotation_quaternion(), w)
+	var t := Transform3D(Basis(q), antigo.origin.lerp(novo.origin, w))
+	espada.transform = rd.affine_inverse() * t
+
+
+func espada_base() -> Basis:
+	return Basis(Quaternion(Vector3.UP, LAMINA_NA_MAO.normalized())) * Basis(Vector3.UP, ROLAGEM_ESPADA)
+
+
+## Transformação do osso no espaço do esqueleto (a pose recém aplicada, sem depender do cache do Skeleton3D).
+func _fk(osso: int) -> Transform3D:
+	var t := esq.get_bone_pose(osso)
+	var p := esq.get_bone_parent(osso)
+	while p >= 0:
+		t = esq.get_bone_pose(p) * t
+		p = esq.get_bone_parent(p)
+	return t
