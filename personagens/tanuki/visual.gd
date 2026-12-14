@@ -6,16 +6,29 @@ var clipe := ""
 var anexo: Node3D
 var item_id := ""
 var origens:Dictionary={}
-const ASSET := "res://personagens/tanuki/Tanuki.glb"
+const ASSET := "res://personagens/tanuki/Tanuki_novo.glb"
+const ANIMS := "res://personagens/tanuki/tanuki_novo_anims.res"
+## O modelo Meshy tem 1,9 m e olha para +Z; o Tanuki do jogo tem ~1,3 m e olha para -Z.
+const ESCALA := 0.695
+const MAO_ESTILINGUE := "Bone_012"   # mão do estilingue (lado D do jogo)
+const PONTO_PLANTIO := Vector3(.405, 0.0, -.220)   # igual a ArmadilhaTanuki.DIRECAO_LOCAL
+const MAO_BOMBA := "Bone_016"        # mão da bomba/cápsula (lado E do jogo)
 
 func _ready() -> void:
 	origens=JSON.parse_string(FileAccess.get_file_as_string("res://personagens/tanuki/solturas.json"))
 	if not ResourceLoader.exists(ASSET):return
 	var modelo: Node3D=load(ASSET).instantiate()
+	modelo.scale = Vector3.ONE * ESCALA
+	modelo.rotation_degrees.y = 180.0
 	add_child(modelo)
 	estilizar(modelo)
-	animador=modelo.find_children("*","AnimationPlayer",true,false)[0]
 	ossos=modelo.find_children("*","Skeleton3D",true,false)[0]
+	animador = AnimationPlayer.new()
+	animador.name = "AnimationPlayer"
+	modelo.add_child(animador)
+	animador.root_node = NodePath("..")
+	animador.add_animation_library("", load(ANIMS))
+	_montar_estilingue()
 	for nome in ["Corrida","Guarda"]:animador.get_animation(nome).loop_mode=Animation.LOOP_LINEAR
 	animador.play("Guarda")
 
@@ -140,9 +153,13 @@ func ponto_soltura(id:String) -> Vector3:
 
 func encaixe(id: String) -> Vector3:
 	if ossos:
-		var nome:="Base_Bomba" if id=="Bomba_Invisivel_Colocar" else "Palma_E"
-		var osso:=ossos.get_bone_global_pose(ossos.find_bone(nome))
-		return ossos.to_global(osso.origin)
+		var osso:=ossos.get_bone_global_pose(ossos.find_bone(MAO_BOMBA))
+		var palma := ossos.to_global(osso.origin + osso.basis.y * 0.06)
+		if id=="Bomba_Invisivel_Colocar":
+			# o braço do modelo novo não alcança o chão: a bomba desce da mão até o ponto do plantio (F10)
+			var chao := lutador.global_position + lutador.global_basis * PONTO_PLANTIO
+			return palma.lerp(chao, smoothstep(2.0 / 30.0, 9.0 / 30.0, lutador.acao_t))
+		return palma
 	return lutador.global_position+Vector3.UP*.90+lutador.frente()*.30
 
 
@@ -172,3 +189,28 @@ static func estilizar(n: Node) -> void:
 			mi.set_surface_override_material(i, _mats_estilo[m])
 	for c in n.get_children():
 		estilizar(c)
+
+
+## Estilingue provisório (o modelo novo não traz um): forquilha de madeira presa à mão D. O cabo segue o eixo
+## do punho fechado (no repouso, o eixo frente-trás do modelo) e a forquilha aponta para a frente do modelo; ao levar
+## o antebraço à frente, o cabo fica na vertical, como no estilingue antigo.
+func _montar_estilingue() -> void:
+	var anexo_osso := BoneAttachment3D.new()
+	anexo_osso.name = "Anexo_Estilingue"
+	anexo_osso.bone_name = MAO_ESTILINGUE
+	ossos.add_child(anexo_osso)
+	var rep := ossos.get_bone_global_rest(ossos.find_bone(MAO_ESTILINGUE)).basis.get_rotation_quaternion().inverse()
+	var y: Vector3 = rep * Vector3(0, 0, 1)
+	var x: Vector3 = rep * Vector3(1, 0, 0)
+	var z := x.cross(y).normalized()
+	x = y.cross(z).normalized()
+	var cabo := Node3D.new()
+	cabo.name = "Estilingue"
+	cabo.basis = Basis(x, y, z)
+	cabo.position = Vector3(0.0, 0.06, 0.0)
+	anexo_osso.add_child(cabo)
+	var madeira := Color(0.8, 0.55, 0.22)
+	Estilo.peca(cabo, Estilo.caixa(0.05, 0.2, 0.05), madeira, Vector3.ZERO)
+	for lado in [-1.0, 1.0]:
+		var ponta := Estilo.peca(cabo, Estilo.caixa(0.04, 0.16, 0.04), madeira, Vector3(lado * 0.05, 0.17, 0.0))
+		ponta.rotation_degrees.z = -lado * 28.0
