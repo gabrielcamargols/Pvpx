@@ -21,8 +21,11 @@ func _ready() -> void:
 	modelo.scale = Vector3.ONE * ESCALA
 	modelo.rotation_degrees.y = 180.0
 	add_child(modelo)
-	estilizar(modelo)
 	ossos=modelo.find_children("*","Skeleton3D",true,false)[0]
+	for mi in modelo.find_children("*","MeshInstance3D",true,false):
+		if (mi as MeshInstance3D).skin != null:
+			LimpaPesosTanuki.limpar(mi, ossos)
+	estilizar(modelo)
 	animador = AnimationPlayer.new()
 	animador.name = "AnimationPlayer"
 	modelo.add_child(animador)
