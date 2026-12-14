@@ -5,11 +5,17 @@ extends SkeletonModifier3D
 ## Fases vêm do Lutador (acao "Botas_Mola"; fase "preparo", "arrancada", "ricochete", "freada"). A fase
 ## "ricochete" é sincronizada pela rede, por isso a pose de rebote acompanha o contato em todos os clientes.
 
-const EIXO := Vector3.RIGHT
+## Nomes lógicos → ossos do rig Meshy (D = lado -X do jogo, que é +X do modelo; o modelo é virado 180°).
+## O modelo novo não tem mochila nem cauda (ossos ausentes são ignorados).
+const OSSO := {"DCoxa": "Bone_007", "DCanela": "Bone_006", "DPe": "Bone_005", "ECoxa": "Bone_011", "ECanela": "Bone_010",
+	"EPe": "Bone_009", "Mochila": "", "Cauda": ""}
+## Eixo de dobra: o +X do jogo, que no espaço do modelo (virado 180° em Y) é -X.
+const EIXO_MODELO := Vector3(-1.0, 0.0, 0.0)
 const NOMES := ["DCoxa", "DCanela", "DPe", "ECoxa", "ECanela", "EPe", "Mochila", "Cauda"]
 
 var lutador: Lutador
 var _ossos := {}
+var _eixos := {}
 var _ang := {"Mochila": 0.0, "Cauda": 0.0}
 var _vel := {"Mochila": 0.0, "Cauda": 0.0}
 
@@ -20,7 +26,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	if _ossos.is_empty():
 		for n in NOMES:
-			_ossos[n] = sk.find_bone(n)
+			var i := sk.find_bone(OSSO[n]) if OSSO[n] != "" else -1
+			_ossos[n] = i
+			if i >= 0:
+				# eixo no espaço local do osso, a partir da orientação de repouso
+				var g := sk.get_bone_global_rest(i).basis.get_rotation_quaternion()
+				_eixos[n] = g.inverse() * EIXO_MODELO
 	var botas := lutador.acao == "Botas_Mola"
 	var h: Habilidade = lutador.kit.h3
 	var flex := 0.0       # joelhos dobrados na compressão (positivo = dobra)
@@ -61,4 +72,4 @@ func _girar(sk: Skeleton3D, nome: String, angulo: float) -> void:
 	if i < 0 or is_zero_approx(angulo):
 		return
 	var q := sk.get_bone_pose_rotation(i)
-	sk.set_bone_pose_rotation(i, q * Quaternion(EIXO, angulo))
+	sk.set_bone_pose_rotation(i, q * Quaternion(_eixos[nome], angulo))
