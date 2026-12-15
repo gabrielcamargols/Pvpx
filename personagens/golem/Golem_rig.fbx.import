@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cce356w1orge"
-path="res://.godot/imported/Golem.fbx-cdabff83cab9e1f495f03eeabbf4d374.scn"
+uid="uid://bb68ce60o6sh6"
+path="res://.godot/imported/Golem_rig.fbx-e048e2a1982ce57e3cbcf34c6519584a.scn"
 
 [deps]
 
-source_file="res://personagens/golem/Golem.fbx"
-dest_files=["res://.godot/imported/Golem.fbx-cdabff83cab9e1f495f03eeabbf4d374.scn"]
+source_file="res://personagens/golem/Golem_rig.fbx"
+dest_files=["res://.godot/imported/Golem_rig.fbx-e048e2a1982ce57e3cbcf34c6519584a.scn"]
 
 [params]
 
