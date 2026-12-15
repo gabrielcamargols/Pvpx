@@ -160,7 +160,7 @@ func teste_combo() -> void:
 	apertar(s, 0)
 	await seg(1.5)
 	ok("um clique faz só a 1ª etapa", perto(v0 - o.vida, P.combo_dano[0] * D()), "dano %.2f" % (v0 - o.vida))
-	ok("acerto único por alvo na etapa", perto(v0 - o.vida, 7.2))
+	ok("acerto único por alvo na etapa", perto(v0 - o.vida, P.combo_dano[0] * D()))
 	ok("combo volta à etapa 1 depois da janela", s.combo_prox == 1 and s.combo_janela <= 0.0)
 
 	# três etapas encadeadas dentro da janela, com o terceiro empurrando
@@ -175,7 +175,7 @@ func teste_combo() -> void:
 		danos.append(r[0])
 		await frames(2)
 	await seg(0.3)
-	ok("três etapas com dano 0,8D / 0,9D / 1,2D", perto(danos[0], 7.2) and perto(danos[1], 8.1) and perto(danos[2], 10.8), str(danos))
+	ok("três etapas com dano 0,8D / 0,9D / 1,2D", perto(danos[0], P.combo_dano[0] * D()) and perto(danos[1], P.combo_dano[1] * D()) and perto(danos[2], P.combo_dano[2] * D()), str(danos))
 	var emp := o.global_position.x - x_antes
 	ok("3ª etapa empurra até 1,2 m para longe", emp > 1.0 and emp <= 1.21, "%.2f m" % emp)
 	ok("após a 3ª etapa o combo reinicia", s.combo_prox == 1)
@@ -296,7 +296,7 @@ func teste_passiva() -> void:
 	var esperado := (P.combo_preparo[0] + P.combo_ativo[0] + P.combo_recuperacao[0]) / 1.25
 	ok("etapa 25% mais rápida (animação, hitbox e recuperação juntas)", absi(int(r5[1]) - int(ceil(esperado * hz))) <= 2,
 		"%d quadros, esperado %.1f (sem ritmo: %d)" % [r5[1], esperado * hz, r1[1]])
-	ok("com 25% a hitbox ainda acerta uma vez", perto(o.kit.vida - o.vida, 7.2))
+	ok("com 25% a hitbox ainda acerta uma vez", perto(o.kit.vida - o.vida, P.combo_dano[0] * D()))
 	# erro não dá acúmulo e Q não dá acúmulo
 	var antes := s.ritmo
 	s.ritmo = 2

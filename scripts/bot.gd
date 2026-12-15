@@ -47,7 +47,13 @@ func pensar(dt: float) -> void:
 			# o tiro do Tanuki é lento (velocidade do kit) e tem 0,2 s de preparo: adianta pelo tempo real de voo
 			var dd := o.global_position - eu.global_position
 			dd.y = 0.0
-			adianta = 0.2 + dd.length() / eu.kit.hab(0).velocidade
+			# o preparo que falta (não o total: a mira segue sendo atualizada até o tiro sair)
+			var hab := eu.kit.hab(0)
+			var prep := hab.preparo
+			if eu.acao != "" and eu.fase == "preparo":
+				hab = eu.kit.hab(eu.dados.get("i", 0))
+				prep = maxf(0.0, hab.preparo - eu.acao_t)
+			adianta = prep + dd.length() / maxf(hab.velocidade, 1.0)
 		alvo = o.global_position + Vector3(o.velocity.x, 0, o.velocity.z) * adianta
 	else:
 		_sem_ver += dt

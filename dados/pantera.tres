@@ -9,7 +9,7 @@ script = ExtResource("1_d2ho6")
 nome = "Espada"
 icone = "ESP"
 recarga = 0.5
-dano = 9.0
+dano = 10.0
 alcance = 2.3
 angulo = 110.0
 preparo = 0.14
@@ -60,7 +60,7 @@ preparo = 0.95
 
 [resource]
 script = ExtResource("2_vtt8e")
-vida = 120.0
+vida = 145.0
 velocidade = 6.2
 visual = ExtResource("3_ud33d")
 cor_hud = Color(0.55, 0.62, 0.75, 1)
