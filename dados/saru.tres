@@ -37,13 +37,14 @@ recarga = 35.0
 
 [sub_resource type="Resource" id="Resource_par"]
 script = ExtResource("4_par")
+dano_referencia = 11.5
 
 [resource]
 script = ExtResource("2_kit")
 id = "saru"
 nome = "Saru"
 classe = "Acrobata"
-vida = 108.0
+vida = 140.0
 velocidade = 6.82
 raio = 0.38
 altura = 1.6

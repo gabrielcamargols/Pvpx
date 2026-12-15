@@ -263,8 +263,8 @@ testes/                    testes automáticos
 ## Saru (macaco acrobático com bastão telescópico)
 
 Kit em `personagens/saru/saru_combate.gd`; números editáveis em `dados/saru.tres` (recargas nas habilidades,
-o resto em **Parâmetros**, um `ParametrosSaru` com danos em múltiplos de D = 9, a espada da Pantera).
-Vida 108 (0,9 × Pantera), velocidade 6,82 m/s (1,1 × Pantera).
+o resto em **Parâmetros**, um `ParametrosSaru` com danos em múltiplos de D = 11,5).
+Vida 140, velocidade 6,82 m/s (valores do balanceamento de dezembro, abaixo).
 
 | Ação | O que faz |
 |---|---|
@@ -282,3 +282,22 @@ clipes, então as animações são provisórias, feitas nos ossos em `saru_visua
 
 Testes: `godot --headless --path . --audio-driver Dummy res://testes/saru_habilidades.tscn -- hz=60` (e `hz=30`);
 rede: `testes/saru_rede.tscn` (uma instância com `-- --servidor` e outra sem); poses: `testes/saru_poses.tscn`.
+
+
+## Balanceamento
+
+`testes/balanceamento.tscn` faz um torneio de todos contra todos com bots dos dois lados (mesma dificuldade,
+alternando o lado da arena) e grava `/tmp/balanceamento.csv`:
+`godot --headless --path . --audio-driver Dummy --fixed-fps 60 res://testes/balanceamento.tscn -- n=40 dif=0.8`
+(`so=tanuki` limita aos confrontos de um personagem). Mede o kit junto com a IA de cada bot.
+
+Ajuste de dezembro (todos subiram ao nível do Golem; 600 lutas, dificuldade 0,8):
+
+| | antes | depois | mudanças |
+|---|---|---|---|
+| Golem | 82% | 54,5% | vida 150→165, velocidade 4,6→5,8 (alcança os atiradores) |
+| Kabuto | 78% | 65,5% | vida 145→155, velocidade 5,4→5,9, Tsuppari 9→10 |
+| Pantera | 65% | 56% | vida 120→145, Espada 9→10 |
+| Saru | 42% | 43,5% | vida 108→140, D 9→11,5 |
+| Arqueiro | 30% | 45,5% | vida 90→150, Flecha 12→15 e preparo 0,6→0,45 s, Triplo 6→8, Adaga 6→11, Esquiva Longa 5→4 s |
+| Tanuki | 3,5% | 35% | vida 110→160, Tiro 7→12 (28 m/s, 20 m, recarga 0,5 s), Ricochete 12→18, Bomba 16→26, Botas 2→1,5 s; mira do bot corrigida |

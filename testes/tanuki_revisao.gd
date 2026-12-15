@@ -357,7 +357,7 @@ func casos_de_plantio():
 	r.apoiado_inicio_passo=true
 	planta._physics_process(1./Engine.physics_ticks_per_second)
 	planta._physics_process(1./Engine.physics_ticks_per_second)
-	verificar("centro exato usa a direção de entrada e uma única aplicação",eventos.get("detonada")==1 and r.vida==104 and r.impulso_radial.x>8.9 and absf(r.impulso_radial.z)<.001)
+	verificar("centro exato usa a direção de entrada e uma única aplicação",eventos.get("detonada")==1 and r.vida==r.kit.vida-l.kit.h4.dano and r.impulso_radial.x>8.9 and absf(r.impulso_radial.z)<.001)
 	await esperar(.24)
 	verificar("empurrão isolado chega à parede e respeita o raio da cápsula",r.global_position.x>.70 and r.global_position.x<=1.2-r.kit.raio+.005)
 
