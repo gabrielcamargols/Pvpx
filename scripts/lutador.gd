@@ -47,6 +47,20 @@ var pes_inicio_passo := Vector3.ZERO
 var apoiado_inicio_passo := false
 var no_ar := false
 var estatisticas := {"acoes": {}, "acertos": {}}
+# Saru: passiva Ritmo Marcial, janela do combo e o comando recebido neste passo (buffer do combo)
+var ritmo := 0
+var ritmo_t := 0.0
+var combo_prox := 1
+var combo_janela := 0.0
+var _press := 0
+# empurrão por distância (golpes do Saru): percorre desloc_resto em DESLOC_T, colidindo com o cenário
+var desloc_resto := Vector3.ZERO
+var desloc_vel := 0.0
+const DESLOC_T := 0.15
+
+## Golpes corpo a corpo que uma defesa frontal (Saru) pode reduzir. Agarrões, áreas e projéteis ficam de fora.
+const GOLPES_CORPO := ["espada", "investida", "cabo", "cabo_preciso", "ultimate", "soco", "tsuppari", "tachiai", "adaga",
+	"saru_combo1", "saru_combo2", "saru_combo3", "saru_q"]
 
 var _colisao: CollisionShape3D
 
@@ -92,6 +106,9 @@ func reiniciar(pos: Vector3, y: float) -> void:
 	velocity = Vector3.ZERO
 	entrada = Entrada.new()
 	estatisticas = {"acoes": {}, "acertos": {}}
+	ritmo = 0; ritmo_t = 0.0; combo_prox = 1; combo_janela = 0.0
+	desloc_resto = Vector3.ZERO
+	_sincronizar_excecao()
 
 
 func frente() -> Vector3:
@@ -135,6 +152,9 @@ func simular(dt: float) -> void:
 	bonus_t = maxf(0.0, bonus_t - dt)
 	var pressionado := entrada.pressionado
 	entrada.pressionado = 0
+	_press = pressionado
+	if kit.id == "saru":
+		SaruCombate.passo_passivo(self, dt)
 
 	if agarrado_por != null:
 		if acao == "Bomba_Invisivel_Colocar": terminar_acao()
@@ -169,7 +189,28 @@ func simular(dt: float) -> void:
 	_gravidade_e_mover(dt)
 
 
+## Saru: exceção de colisão com o oponente só enquanto o salto passa por cima dele. Recalculada todo passo a
+## partir do estado, então interrupção, morte ou reinício desfazem a exceção sozinhos.
+var _excecao: Lutador = null
+
+func _sincronizar_excecao() -> void:
+	var quer := kit.id == "saru" and oponente != null and SaruCombate.atravessa_lutadores(self)
+	if quer and _excecao == null:
+		_excecao = oponente
+		add_collision_exception_with(_excecao)
+		_excecao.add_collision_exception_with(self)
+	elif not quer and _excecao != null:
+		if is_instance_valid(_excecao):
+			remove_collision_exception_with(_excecao)
+			_excecao.remove_collision_exception_with(self)
+		_excecao = null
+
+
 func _gravidade_e_mover(dt: float) -> void:
+	if _excecao != null or (kit.id == "saru" and acao == SaruCombate.SALTO):
+		_sincronizar_excecao()
+	if desloc_resto.length_squared() > 1e-8:
+		_deslocar_empurrao(dt)
 	# O empurrão radial também desloca um alvo que entrou correndo contra a bomba.
 	if not impulso_radial.is_zero_approx():
 		var rumo := impulso_radial.normalized()
@@ -183,6 +224,27 @@ func _gravidade_e_mover(dt: float) -> void:
 	no_ar = not is_on_floor()
 	rotation.y = yaw
 	velocidade_vis = clampf(Vector2(velocity.x, velocity.z).length() / maxf(0.1, kit.velocidade), 0.0, 1.5)
+
+
+## Empurrão com distância exata (no máximo desloc_resto), parando em muros e lutadores.
+func _deslocar_empurrao(dt: float) -> void:
+	if agarrado_por != null:
+		desloc_resto = Vector3.ZERO
+		return
+	var mover := desloc_resto.limit_length(desloc_vel * dt)
+	desloc_resto -= mover
+	for _k in 3:
+		if mover.length_squared() < 1e-10:
+			break
+		var col := move_and_collide(mover)
+		if col == null:
+			break
+		var n := col.get_normal()
+		if absf(n.y) >= 0.5:
+			mover = col.get_remainder().slide(n)
+			continue
+		desloc_resto = Vector3.ZERO      # bateu em parede ou lutador
+		break
 
 
 func _mult_vel() -> float:
@@ -263,6 +325,8 @@ func tentar(i: int) -> bool:
 	if kit.id == "tanuki" and i == 4 and preload("res://personagens/tanuki/armadilha.gd").piso_valido(self) == null: return false
 	cd[i] = h.recarga
 	match kit.id:
+		"saru":
+			SaruCombate.iniciar(self, i)
 		"tanuki":
 			_iniciar(h.nome,i)
 			velocity.x=0.0
@@ -499,6 +563,9 @@ func _parar_botas() -> void:
 
 
 func _tick_acao(dt: float) -> void:
+	if kit.id == "saru":
+		SaruCombate.tick(self, dt)
+		return
 	if kit.id=="tanuki":
 		_tick_tanuki(dt)
 		return
@@ -837,7 +904,21 @@ func _acertar(alvo: Lutador, dano: float, nome: String, efeitos := {}) -> void:
 	if alvo == null or alvo.morto:
 		return
 	_registrar_acerto(nome)
-	alvo.receber_dano(dano, self, efeitos)
+	var ef := efeitos.duplicate()
+	if not ef.has("tipo"):
+		ef["tipo"] = "corpo" if nome in GOLPES_CORPO else "outro"
+	if not ef.has("origem"):
+		ef["origem"] = global_position      # de onde veio o golpe (o atacante no momento do acerto)
+	alvo.receber_dano(dano, self, ef)
+
+
+## Um projétil bloqueável que vinha na direção `dir_proj` foi detido (defesa frontal do Saru)?
+## Quem chama descarta o projétil sem dano. Só o anfitrião/partida local decide.
+func bloqueia_projetil(dir_proj: Vector3, pos: Vector3) -> bool:
+	if kit.id != "saru" or not SaruCombate.defende(self, -dir_proj):
+		return false
+	partida.evento("saru_defesa", {"quem": indice, "tipo": "projetil", "pos": pos})
+	return true
 
 
 func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
@@ -849,7 +930,13 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 		dados["absorveu"] = int(dados.get("absorveu", 0)) + 1
 		efeitos = efeitos.duplicate()
 		efeitos.erase("empurrao")
+		efeitos.erase("deslocar")
 		efeitos.erase("atordoar")
+	if kit.id == "saru" and efeitos.get("tipo", "") == "corpo" and efeitos.has("origem"):
+		# Defesa Giratória: golpe frontal bloqueável (não projétil) perde parte do dano; CC continua valendo
+		if SaruCombate.defende(self, Vector3(efeitos["origem"]) - global_position):
+			q *= 1.0 - SaruCombate.par(self).def_reducao
+			partida.evento("saru_defesa", {"quem": indice, "tipo": "parcial", "pos": centro()})
 	vida = maxf(0.0, vida - q)
 	hit_t = 0.15
 	partida.evento("dano", {"quem": indice, "q": q, "pos": centro() + Vector3.UP * 0.8})
@@ -861,12 +948,19 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 			impulso_radial = e * massa
 		else:
 			velocity += e * massa
+	if efeitos.has("deslocar") and agarrado_por == null:
+		var massa2 := 0.45 if kit.id == "golem" else (0.6 if kit.id == "kabuto" else 1.0)
+		desloc_resto = Vector3(efeitos["deslocar"]) * massa2
+		desloc_resto.y = 0.0
+		desloc_vel = desloc_resto.length() / DESLOC_T
 	if efeitos.has("atordoar") and float(efeitos["atordoar"]) > 0.0:
 		var at := float(efeitos["atordoar"])
 		if acao == "fogo":
 			at *= 0.0   # Berserk não é interrompido
 		elif acao != "":
 			terminar_acao()
+		if kit.id == "saru":
+			SaruCombate.zerar_combo(self)
 		atordoado_t = maxf(atordoado_t, at)
 		if at > 0.3:
 			partida.evento("atordoado", {"quem": indice, "t": at})
@@ -877,6 +971,8 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 		morto = true
 		if acao != "":
 			terminar_acao()
+		if kit.id == "saru":
+			SaruCombate.zerar_tudo(self)
 		atordoado_t = 0.0
 		morreu.emit(self)
 
@@ -886,7 +982,8 @@ func receber_dano(q: float, de: Lutador, efeitos := {}) -> void:
 func estado() -> Array:
 	return [global_position, yaw, vida, acao, acao_t, fase, cd.duplicate(), cd_fortificar, elemento,
 		atordoado_t, lento_t, bonus_t, hit_t, morto, velocidade_vis, no_ar, agarrado_por != null,
-		dados.get("mira", Vector3.ZERO), bool(dados.get("soltou", false))]
+		dados.get("mira", Vector3.ZERO), bool(dados.get("soltou", false)),
+		[int(dados.get("etapa", 0)), ritmo, ritmo_t, float(dados.get("mult", 1.0))]]
 
 
 func aplicar_estado(s: Array, dt: float) -> void:
@@ -913,6 +1010,12 @@ func aplicar_estado(s: Array, dt: float) -> void:
 	dados["agarrado"] = s[16]
 	if kit.id == "tanuki" and s.size() > 18:
 		dados["soltou"] = s[18]
+	if kit.id == "saru" and s.size() > 19:
+		var sx: Array = s[19]
+		if int(sx[0]) > 0:
+			dados["etapa"] = sx[0]
+			dados["mult"] = sx[3]
+		ritmo = sx[1]; ritmo_t = sx[2]
 	if acao != "":
 		for i in range(5):
 			if kit.hab(i) and _nome_acao_indice(i) == acao:
@@ -927,5 +1030,6 @@ func _nome_acao_indice(i: int) -> String:
 		"golem": ["soco", "terra", "ar", "agua", "fogo"],
 		"arqueiro": ["tiro", "triplo", "adaga", "salto", "chuva"],
 		"kabuto": ["tsuppari", "tachiai", "yorikiri", "quitina", "yokozuna"],
+		"saru": SaruCombate.NOMES,
 	}
 	return nomes[kit.id][i]

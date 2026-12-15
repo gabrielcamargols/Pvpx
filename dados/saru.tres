@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="Kit" format=3]
+
+[ext_resource type="Script" path="res://dados/habilidade.gd" id="1_hab"]
+[ext_resource type="Script" path="res://dados/kit.gd" id="2_kit"]
+[ext_resource type="PackedScene" path="res://personagens/saru/saru_visual.tscn" id="3_vis"]
+[ext_resource type="Script" path="res://dados/parametros_saru.gd" id="4_par"]
+
+[sub_resource type="Resource" id="Resource_combo"]
+script = ExtResource("1_hab")
+nome = "Combo do Bastão"
+icone = "BAST"
+recarga = 0.0
+
+[sub_resource type="Resource" id="Resource_defesa"]
+script = ExtResource("1_hab")
+nome = "Defesa Giratória"
+icone = "DEF"
+recarga = 9.0
+
+[sub_resource type="Resource" id="Resource_ext"]
+script = ExtResource("1_hab")
+nome = "Bastão Extensível"
+icone = "EXT"
+recarga = 6.0
+
+[sub_resource type="Resource" id="Resource_salto"]
+script = ExtResource("1_hab")
+nome = "Salto Acrobático"
+icone = "SALTO"
+recarga = 5.0
+
+[sub_resource type="Resource" id="Resource_ult"]
+script = ExtResource("1_hab")
+nome = "Bastão Colossal"
+icone = "ULT"
+recarga = 35.0
+
+[sub_resource type="Resource" id="Resource_par"]
+script = ExtResource("4_par")
+
+[resource]
+script = ExtResource("2_kit")
+id = "saru"
+nome = "Saru"
+classe = "Acrobata"
+vida = 108.0
+velocidade = 6.82
+raio = 0.38
+altura = 1.6
+visual = ExtResource("3_vis")
+cor_hud = Color(0.85, 0.45, 0.2, 1)
+basico = SubResource("Resource_combo")
+h1 = SubResource("Resource_defesa")
+h2 = SubResource("Resource_ext")
+h3 = SubResource("Resource_salto")
+h4 = SubResource("Resource_ult")
+parametros = SubResource("Resource_par")

@@ -95,6 +95,10 @@ func avancar_tiro(dt: float) -> void:
 		var gasto:=de.distance_to(global_position)
 		restante-=gasto
 		if colisao.is_empty():break
+		if colisao.collider==dono.oponente and not dono.oponente.morto and dono.oponente.bloqueia_projetil(rumo,global_position):
+			evento.emit("bloqueio",global_position)
+			sumir()
+			return
 		if colisao.collider==dono.oponente and not dono.oponente.morto:
 			dono._acertar(dono.oponente,h.dano,h.nome)
 			evento.emit("acerto",global_position)

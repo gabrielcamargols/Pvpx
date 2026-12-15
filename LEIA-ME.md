@@ -1,6 +1,6 @@
 # PvPx — protótipo jogável (Godot 4.7)
 
-Arena 1v1 em terceira pessoa para celular. Três personagens: Pantera Cinza, Golem Elemental e Arqueiro.
+Arena 1v1 em terceira pessoa para celular e PC. Personagens: Pantera Cinza, Golem Elemental, Arqueiro, Kabuto, Tanuki e Saru.
 
 ## Jogar no navegador
 
@@ -80,17 +80,17 @@ Para reproduzir os cenários de câmera (o Arqueiro anda sozinho e a câmera gir
 
 ## Controles no PC (teclado e mouse)
 
-| Tecla | Pantera | Golem | Arqueiro | Kabuto |
-|---|---|---|---|---|
-| **W A S D** (ou setas) | anda (relativo à câmera; diagonal normalizada) | anda | anda | anda |
-| **Mouse** | câmera e mira (360° na horizontal; vertical de −60° a 25°) | idem | idem | idem |
-| **Botão esquerdo** (segurar repete) | Espada | Soco | Flecha | Tsuppari |
-| **Botão direito** | Investida | Terra (agarrão) | Disparo Triplo | Tachiai |
-| **Q** | Cabo | Ar (giro em área) | Adaga | Yorikiri |
-| **Shift** | Esquiva | Água (o Golem não esquiva) | Esquiva Longa | Quitina Firme (o Kabuto não esquiva) |
-| **R** | Golpe Carregado | Fogo — Berserk | Chuva de Flechas: R mira, botão esquerdo (ou R) dispara, botão direito cancela | Hakkeyoi — Yokozuna |
-| **F** | — | Fortificar elemento: F e depois a tecla do elemento | — | — |
-| **Esc** | pausa (e volta da pausa) | | | |
+| Tecla | Pantera | Golem | Arqueiro | Kabuto | Saru |
+|---|---|---|---|---|---|
+| **W A S D** (ou setas) | anda (relativo à câmera; diagonal normalizada) | anda | anda | anda | anda |
+| **Mouse** | câmera e mira (360° na horizontal; vertical de −60° a 25°) | idem | idem | idem | idem |
+| **Botão esquerdo** (segurar repete) | Espada | Soco | Flecha | Tsuppari | Combo do Bastão (3 etapas) |
+| **Botão direito** | Investida | Terra (agarrão) | Disparo Triplo | Tachiai | Defesa Giratória |
+| **Q** | Cabo | Ar (giro em área) | Adaga | Yorikiri | Bastão Extensível |
+| **Shift** | Esquiva | Água (o Golem não esquiva) | Esquiva Longa | Quitina Firme (o Kabuto não esquiva) | Salto Acrobático |
+| **R** | Golpe Carregado | Fogo — Berserk | Chuva de Flechas: R mira, botão esquerdo (ou R) dispara, botão direito cancela | Hakkeyoi — Yokozuna | Bastão Colossal |
+| **F** | — | Fortificar elemento: F e depois a tecla do elemento | — | — | — |
+| **Esc** | pausa (e volta da pausa) | | | | |
 
 A tecla E não é usada. Todas as teclas podem ser trocadas em Configurações → Teclas (clique e aperte a
 nova; se outra ação usava a mesma tecla, ela fica sem). O cursor fica preso durante a luta e solto nos
@@ -258,3 +258,27 @@ personagens/*/             modelos (cena + script)
 docs/                      referências, critérios visuais, capturas
 testes/                    testes automáticos
 ```
+
+
+## Saru (macaco acrobático com bastão telescópico)
+
+Kit em `personagens/saru/saru_combate.gd`; números editáveis em `dados/saru.tres` (recargas nas habilidades,
+o resto em **Parâmetros**, um `ParametrosSaru` com danos em múltiplos de D = 9, a espada da Pantera).
+Vida 108 (0,9 × Pantera), velocidade 6,82 m/s (1,1 × Pantera).
+
+| Ação | O que faz |
+|---|---|
+| **Combo do Bastão** (básico) | 3 etapas: varredura 2,6 m/100° (0,8D), diagonal 2,8 m/110° (0,9D), giro 3,0 m/220° (1,2D, empurra 1,2 m). Um clique = uma etapa; comando nos últimos 0,2 s emenda a próxima; janela de 0,55 s depois. Anda a 45%. |
+| **Defesa Giratória** (botão direito, 9 s) | 1 s ativa num cone frontal de 120°: projéteis (flecha, estilingue) bloqueados; golpes corpo a corpo de frente −60%. Costas, agarrões e áreas passam. |
+| **Bastão Extensível** (Q, 6 s) | estocada em linha de até 6 m × 0,65 m (1,25D, empurra 1,6 m); a ponta avança com o bastão e para no primeiro obstáculo. |
+| **Salto Acrobático** (Shift, 5 s) | até 4,5 m na direção do movimento (ou da mira), com arco visual de 1,2 m; passa sobre o oponente no alto do arco; para em paredes; sem dano nem invulnerabilidade. |
+| **Bastão Colossal** (R, 35 s) | aviso de 0,85 s no chão; faixa de 8 m: núcleo 1,6 m (2,8D + atordoa 0,8 s), externa 3,6 m (1,4D + empurra 2 m). |
+| **Ritmo Marcial** (passiva) | cada etapa do combo que acerta dá +5% de velocidade de ataque (máx. 25%); expira em 4 s sem acertar. Marcas sobre o botão do básico. |
+
+Os indicadores de alcance (turquesa = seus, vermelho tracejado = do rival) saem dos mesmos dados da hitbox.
+`--debug_hitbox` (ou `?debug_hitbox=1`) mostra as áreas também nas fases ativas e o raio das hurtboxes.
+O modelo é `personagens/saru/Saru_rig.fbx` (Meshy) com pesos corrigidos (`gera_malha_limpa.gd`); o FBX não traz
+clipes, então as animações são provisórias, feitas nos ossos em `saru_visual.gd`, com o bastão em código.
+
+Testes: `godot --headless --path . --audio-driver Dummy res://testes/saru_habilidades.tscn -- hz=60` (e `hz=30`);
+rede: `testes/saru_rede.tscn` (uma instância com `-- --servidor` e outra sem); poses: `testes/saru_poses.tscn`.

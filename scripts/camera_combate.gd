@@ -73,6 +73,8 @@ func reiniciar() -> void:
 	fim = false
 	if camera:
 		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+	_tremor = 0.0
 	_fim_k = 0.0
 	_pivo_iniciado = false
 	dist = _dist_normal()
@@ -243,6 +245,16 @@ func atualizar(dt: float) -> void:
 		_livre_ha = 0.0
 	var b := _base_luta()
 	camera.global_transform = Transform3D(b, _pivo + b.x * _ombro + b.z * dist)
+	# tremor breve (impactos fortes): desloca a imagem sem girar a câmera, então a mira não muda
+	_tremor = maxf(0.0, _tremor - dt * 3.0)
+	camera.v_offset = sin(Time.get_ticks_msec() * 0.06) * 0.07 * _tremor * _tremor
+
+
+var _tremor := 0.0
+
+## Tremor curto e opcional (0..1). Não altera a orientação nem o ponto da mira.
+func tremer(forca: float) -> void:
+	_tremor = maxf(_tremor, clampf(forca, 0.0, 1.0))
 
 
 # ------------------------------------------------------------------ enquadramento final

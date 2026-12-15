@@ -73,6 +73,7 @@ func pensar(dt: float) -> void:
 		"golem": ideal = 1.4
 		"kabuto": ideal = 1.0
 		"tanuki": ideal = 8.0
+		"saru": ideal = 2.3      # limite do combo; recua para o meio-alcance do Bastão Extensível quando ferido
 	if eu.acao == "fogo":
 		e.mover = Vector2(0, 1)   # mira o avanço no oponente
 		return
@@ -95,9 +96,86 @@ func pensar(dt: float) -> void:
 	if acao >= 0:
 		e.pressionado |= 1 << acao
 		_espera = lerpf(0.9, 0.25, dificuldade) + rng.randf_range(0.0, 0.35)
+		if eu.kit.id == "saru" and acao == 0:
+			_espera = lerpf(0.4, 0.08, dificuldade) + rng.randf_range(0.0, 0.12)
 		if eu.kit.id == "tanuki":
 			# atirador: o tiro básico sai assim que a recarga (0,6 s) permite; as outras ações respiram menos
 			_espera = lerpf(0.35, 0.05, dificuldade) + rng.randf_range(0.0, 0.1)
+
+
+## Saru: reação humana — só percebe um golpe depois de `_reacao` s de preparo visível, e às vezes erra.
+func _reacao() -> float:
+	return lerpf(0.32, 0.14, dificuldade)
+
+
+## Projétil inimigo visível vindo na direção do bot, a poucos metros (flechas da partida).
+func _projetil_vindo() -> bool:
+	for p in eu.partida._proj:
+		if p["tipo"] != "flecha" or int(p["dono"]) == eu.indice:
+			continue
+		var rel: Vector3 = eu.centro() - (p["pos"] as Vector3)
+		var v: Vector3 = p["vel"]
+		if rel.length() < 9.0 and v.normalized().dot(rel.normalized()) > 0.97:
+			return true
+	return false
+
+
+## Saru: está dentro de uma área anunciada do oponente (ultimate do Saru, Chuva de Flechas, golpe carregado)?
+func _em_aviso(viu: bool) -> bool:
+	var o := eu.oponente
+	if viu and o.kit.id == "saru" and o.acao == SaruCombate.ULT and o.fase == "preparo":
+		return SaruCombate.zona_ult(o, eu, Vector3(o.dados.get("dir", o.frente())), float(o.dados.get("alcance", 8.0))) != ""
+	if viu and o.acao == "ultimate" and o.fase == "preparo" and eu.dist_oponente() < o.kit.h4.alcance + 0.5:
+		return true
+	for p in eu.partida._proj:
+		if p["tipo"] == "chuva" and int(p["dono"]) != eu.indice:
+			var d: Vector3 = eu.global_position - (p["pos"] as Vector3)
+			d.y = 0.0
+			if d.length() < float(p["raio"]) + 0.5:
+				return true
+	return false
+
+
+func _escolher_saru(dist: float, viu: bool, acao_o: String, fase_o: String, atordoado_o: float) -> int:
+	var e := eu.entrada
+	var o := eu.oponente
+	var P: ParametrosSaru = eu.kit.parametros
+	# fugir de área anunciada: salto lateral (validado pelo próprio salto)
+	if _pronto(3) and _em_aviso(viu) and rng.randf() < 0.55 + 0.4 * dificuldade:
+		e.mover = Vector2(_lado, -0.3)
+		return 3
+	# defesa: projétil visível vindo, ou golpe frontal em preparo à vista (depois do tempo de reação)
+	if _pronto(1) and viu:
+		var golpe := acao_o != "" and fase_o == "preparo" and o.acao_t >= _reacao() and dist < 3.5 \
+			and (acao_o in Lutador.GOLPES_CORPO or acao_o.begins_with("saru_combo") or acao_o == SaruCombate.EXT)
+		var tiro := _projetil_vindo()
+		if (golpe or tiro) and rng.randf() < 0.35 + 0.5 * dificuldade:
+			return 1
+	# ultimate: alvo comprometido (atordoado, em recuperação ou canalizando) dentro da faixa
+	if _pronto(4) and viu and dist < P.ult_alcance - 0.8:
+		var preso := atordoado_o > 0.4 or fase_o in ["recuperando", "recuperacao", "recolher", "freada"] \
+			or (acao_o in ["chuva", "ultimate", "agua", "quitina", "Bomba_Invisivel_Colocar"])
+		if preso or rng.randf() < 0.04:
+			return 4
+	# Bastão Extensível: alvo no corredor de meio alcance, ainda mais se está se afastando ou chegando rápido
+	if _pronto(2) and viu and dist > 2.6 and dist < P.q_alcance - 0.4:
+		var rel := o.global_position - eu.global_position
+		rel.y = 0.0
+		var radial := Vector3(o.velocity.x, 0, o.velocity.z).dot(rel.normalized())
+		if absf(radial) > 2.0 or rng.randf() < 0.3:
+			return 2
+	# salto: fecha distância de longe ou escapa quando ferido e colado
+	if _pronto(3) and viu:
+		if dist > 6.0 and dist < 10.0 and rng.randf() < 0.25:
+			e.mover = Vector2(_lado * 0.3, 1.0)
+			return 3
+		if dist < 1.6 and eu.vida < eu.kit.vida * 0.4 and rng.randf() < 0.3:
+			e.mover = Vector2(_lado, -1.0)
+			return 3
+	# combo: no alcance e de frente (o próprio ataque gira para a mira no início de cada etapa)
+	if viu and dist < P.combo_alcance[clampi(eu.combo_prox - 1, 0, 2)] - 0.1:
+		return 0
+	return -1
 
 
 func _pronto(i: int) -> bool:
@@ -170,6 +248,8 @@ func _escolher(dist: float, viu := true) -> int:
 				return 2
 			if _pronto(0) and dist < 13.5:
 				return 0
+		"saru":
+			return _escolher_saru(dist, viu, acao_o, fase_o, atordoado_o)
 		"arqueiro":
 			if _pronto(3) and dist < 3.0:
 				return 3

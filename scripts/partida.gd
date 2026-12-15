@@ -434,11 +434,14 @@ func _simular_proj(dt: float) -> void:
 				var passo: Vector3 = p["vel"] * dt
 				var ate := de + passo
 				var q := PhysicsRayQueryParameters3D.create(de, ate, 1 | 2, [lutadores[p["dono"]].get_rid()])
+				q.hit_from_inside = true   # alvo vindo rápido na direção da flecha: o raio pode começar dentro da cápsula
 				var r := espaco.intersect_ray(q)
 				if not r.is_empty():
 					if r["collider"] is Lutador:
 						var alvo: Lutador = r["collider"]
-						if not alvo.morto:
+						if not alvo.morto and alvo.bloqueia_projetil(passo.normalized(), r["position"]):
+							pass   # Defesa Giratória do Saru: flecha neutralizada pela frente
+						elif not alvo.morto:
 							lutadores[p["dono"]]._registrar_acerto("flecha")
 							alvo.receber_dano(p["dano"], lutadores[p["dono"]], {"empurrao": passo.normalized() * 1.5})
 							evento("flecha_acerto", {"pos": r["position"], "dir": -passo.normalized()})
@@ -707,6 +710,8 @@ func _tratar_evento(tipo: String, d: Dictionary) -> void:
 			_anel_impacto(lutadores[d["quem"]].global_position, 1.0, Color(0.5, 1.0, 0.5))
 			if lutadores[d["quem"]].kit.id == "arqueiro":
 				Vfx.tocar(self, "salto_pouso", lutadores[d["quem"]].global_position)
+		"saru_impacto", "saru_defesa", "saru_salto", "saru_pouso", "saru_ult_impacto":
+			SaruEfeitos.evento(self, tipo, d)
 		"elemento":
 			if d["elemento"] > 0:
 				var cores := [Color.WHITE, Color("f0a020"), Color("4aa0ff"), Color("30e0e0"), Color("ff3a20")]

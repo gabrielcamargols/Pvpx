@@ -25,6 +25,10 @@ extends Resource
 @export var recarga_fortificar := 4.0
 
 
+@export_group("Parâmetros específicos do personagem")
+@export var parametros: Resource         ## ex.: ParametrosSaru (dados/saru.tres)
+
+
 func hab(i: int) -> Habilidade:
 	match i:
 		0: return basico

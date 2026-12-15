@@ -9,6 +9,7 @@ const KIT := {
 	"golem": ["soco", "terra", "ar", "agua", "fogo"],
 	"arqueiro": ["arco", "tres_flechas", "adaga", "salto", "chuva"],
 	"kabuto": ["palmas", "tachiai", "agarrao", "quitina", "yokozuna"],
+	"saru": ["bastao_combo", "defesa_giratoria", "bastao_extensivel", "salto_bastao", "bastao_colossal"],
 }
 
 
@@ -209,6 +210,37 @@ static func desenhar(ci: CanvasItem, nome: String, c: Vector2, tam: float, cor: 
 			_l(ci, c, s, [[-0.45, -0.1], [-0.05, 0.08], [0.35, -0.1]], cor, w * 0.9)
 			for dx in [-0.85, 0.85]:
 				_l(ci, c, s, [[dx, 0.2], [dx, 0.4]], cor, w * 0.6)
+		# ---- Saru (bastão telescópico)
+		"bastao_combo":
+			# bastão em diagonal com três arcos de varredura
+			_l(ci, c, s, [[-0.75, 0.75], [0.75, -0.75]], cor, w)
+			_arco(ci, c, s, Vector2(-0.2, 0.2), 0.62, -150, -60, cor, w * 0.55)
+			_arco(ci, c, s, Vector2(-0.2, 0.2), 0.9, -150, -60, cor, w * 0.45)
+		"defesa_giratoria":
+			# bastão girando: dois traços cruzados num círculo aberto à frente
+			_l(ci, c, s, [[-0.62, -0.36], [0.62, 0.36]], cor, w)
+			_l(ci, c, s, [[-0.36, 0.62], [0.36, -0.62]], cor, w * 0.6)
+			_arco(ci, c, s, Vector2.ZERO, 0.88, -150, -30, cor, w * 0.55)
+			_arco(ci, c, s, Vector2.ZERO, 0.88, 30, 150, cor, w * 0.55)
+		"bastao_extensivel":
+			# bastão em segmentos que ficam mais finos, com seta de avanço
+			_l(ci, c, s, [[-0.85, 0.0], [-0.25, 0.0]], cor, w * 1.15)
+			_l(ci, c, s, [[-0.25, 0.0], [0.25, 0.0]], cor, w * 0.8)
+			_ponta(ci, c, s, Vector2(0.25, 0.0), Vector2(0.88, 0.0), cor, w * 0.55, 0.26)
+			_l(ci, c, s, [[-0.55, -0.42], [0.1, -0.42]], cor, w * 0.4)
+			_l(ci, c, s, [[-0.55, 0.42], [0.1, 0.42]], cor, w * 0.4)
+		"salto_bastao":
+			# bastão fincado e o arco do salto por cima
+			_l(ci, c, s, [[-0.2, 0.85], [-0.45, -0.1]], cor, w)
+			_ponta(ci, c, s, Vector2(0.55, -0.05), Vector2(0.75, 0.55), cor, w * 0.7, 0.24)
+			_arco(ci, c, s, Vector2(0.15, 0.05), 0.6, -180, -10, cor, w * 0.7)
+			_l(ci, c, s, [[-0.85, 0.85], [0.85, 0.85]], cor, w * 0.5)
+		"bastao_colossal":
+			# bastão gigante descendo sobre a faixa no chão
+			_l(ci, c, s, [[-0.75, -0.8], [0.45, 0.45]], cor, w * 1.5)
+			_l(ci, c, s, [[-0.9, 0.78], [0.9, 0.78]], cor, w * 0.6)
+			_l(ci, c, s, [[0.55, 0.3], [0.85, 0.05]], cor, w * 0.45)
+			_l(ci, c, s, [[0.62, 0.6], [0.95, 0.5]], cor, w * 0.45)
 		"gema":
 			_l(ci, c, s, [[-0.75, -0.25], [-0.4, -0.7], [0.4, -0.7], [0.75, -0.25], [0.0, 0.8]], cor, w, true)
 			_l(ci, c, s, [[-0.75, -0.25], [0.75, -0.25]], cor, w * 0.6)

@@ -12,6 +12,7 @@ const DESCRICOES := {
 	"golem": "Tanque pesado, sem esquiva. Agarra (Terra), gira (Ar), onda lenta (Água) e Berserk (Fogo). Fortifique um elemento.",
 	"arqueiro": "Ágil, à distância. Flecha precisa, disparo triplo, adaga, salto longo e Chuva de Flechas.",
 	"kabuto": "Besouro de sumô. Empurra com as palmas, investe de chifre, agarra até o muro e fecha a carapaça.",
+	"saru": "Macaco acrobático com bastão telescópico. Combo de três golpes, estocada longa, defesa frontal, salto e o Bastão Colossal.",
 }
 
 var ui: Control

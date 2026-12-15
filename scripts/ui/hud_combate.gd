@@ -137,6 +137,28 @@ func cancelar_modo() -> bool:
 	return havia
 
 
+## Saru — Ritmo Marcial: cinco marcas sobre o botão do básico (acesas = acúmulos) e um arco fino com o tempo
+## que falta para expirar. Só aparece com pelo menos um acúmulo.
+func _desenhar_ritmo(c: Vector2, r: float, s: float, l: Lutador, texto_ao_lado := false) -> void:
+	if l.ritmo <= 0:
+		return
+	var P := SaruCombate.par(l)
+	var raio := r + 14.0 * s
+	for i in P.ritmo_max:
+		var a := deg_to_rad(-90.0 + (float(i) - (P.ritmo_max - 1) * 0.5) * 16.0)
+		var p := c + Vector2(cos(a), sin(a)) * raio
+		var aceso := i < l.ritmo
+		draw_circle(p, 5.5 * s, TemaUI.GRAFITE_ESCURO)
+		draw_circle(p, 4.0 * s, TemaUI.AMBAR if aceso else Color(TemaUI.CREME, 0.25))
+	var frac := clampf(l.ritmo_t / P.ritmo_expira, 0.0, 1.0)
+	var a0 := deg_to_rad(-90.0 - 2.0 * 16.0 - 8.0)
+	var a1 := deg_to_rad(-90.0 + 2.0 * 16.0 + 8.0)
+	draw_arc(c, raio + 9.0 * s, a0, lerpf(a0, a1, frac), 16, Color(TemaUI.AMBAR, 0.85), 2.5 * s, true)
+	var pos_txt := c + (Vector2(-r - 24.0 * s, -r * 0.55) if texto_ao_lado else Vector2(0, -raio - 24.0 * s))
+	TemaUI.texto(self, pos_txt, "+%d%%" % roundi(P.ritmo_por_acumulo * 100.0 * l.ritmo),
+		int(15.0 * s), TemaUI.AMBAR, true)
+
+
 ## Compatibilidade com o nome antigo (testes e cenários).
 func _apertar(b: int) -> void:
 	apertar(b)
