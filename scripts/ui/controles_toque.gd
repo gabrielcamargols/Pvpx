@@ -253,6 +253,8 @@ func _desenhar_botao(id: int, c: Vector2, r: float, s: float, l: Lutador) -> voi
 	else:
 		Icones.desenhar(self, Icones.do_kit(l.kit.id, id), c, tam_icone, cor_icone)
 	# ficou pronta: anel creme que se expande e some
+	if id == BASICO and l.kit.id == "saru":
+		_desenhar_ritmo(c, rr, s, l)
 	if _pronto[id] > 0.0:
 		var k2: float = 1.0 - float(_pronto[id]) / 0.45
 		draw_polyline(TemaUI.fechar(TemaUI.octogono(c, rr + (4.0 + 14.0 * k2) * s)), Color(TemaUI.CREME, 1.0 - k2), 4.0 * s, true)

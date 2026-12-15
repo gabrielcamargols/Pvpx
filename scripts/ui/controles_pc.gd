@@ -337,6 +337,8 @@ func _desenhar_slot(id: int, c: Vector2, r: float, s: float, l: Lutador) -> void
 		TemaUI.texto(self, c, txt, int(24.0 * s), TemaUI.CREME, true, TemaUI.fonte_titulo())
 	else:
 		Icones.desenhar(self, icone, c, rr * 0.95, cor_icone)
+	if id == BASICO and l.kit.id == "saru":
+		_desenhar_ritmo(c, rr, s, l, true)
 	if _pronto[id] > 0.0:
 		var k2: float = 1.0 - float(_pronto[id]) / 0.45
 		draw_polyline(TemaUI.fechar(TemaUI.octogono(c, rr + (3.0 + 11.0 * k2) * s)), Color(TemaUI.CREME, 1.0 - k2), 3.0 * s, true)

@@ -11,6 +11,7 @@ const ENQUADRE := {
 	"golem": [1.95, 3.3, 34.0],
 	"arqueiro": [1.42, 1.45, 34.0],
 	"kabuto": [1.78, 2.9, 34.0],
+	"saru": [1.36, 1.35, 32.0],
 }
 
 static var _inst: Retratos

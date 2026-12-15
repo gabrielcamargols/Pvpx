@@ -9,7 +9,7 @@ signal revanche_rede
 const PORTA := 7777
 const ORDEM := ["pantera", "golem", "arqueiro", "kabuto"]
 
-const ELENCO_JOGAVEL := ORDEM + ["tanuki"]
+const ELENCO_JOGAVEL := ORDEM + ["tanuki", "saru"]
 
 var kits := {}
 var args := {}

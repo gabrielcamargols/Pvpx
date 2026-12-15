@@ -14,6 +14,10 @@ const EFEITOS := {
 	"salto_pouso": ["samples/Simple_Distortion", 0.2, Color(0.7, 1.0, 0.7), 0.05],
 	"chuva_zona": ["samples/Simple_Ring_Shape2", 1.0, Color(1.0, 0.5, 0.4), 0.0],
 	"chuva_impacto": ["sample-material2/ToonHit", 0.1, Color(1.0, 0.9, 0.6), 0.0],
+	"saru_impacto": ["sample-material2/ToonHit", 0.09, Color(1.0, 0.85, 0.55), 0.0],
+	"saru_impacto_forte": ["sample-material2/ToonHit", 0.15, Color(1.0, 0.7, 0.35), 0.0],
+	"saru_bloqueio": ["sample-material2/ToonHit", 0.07, Color(0.75, 0.9, 1.0), 0.0],
+	"saru_ult": ["sample-material2/ToonHit", 0.22, Color(1.0, 0.65, 0.3), 0.0],
 }
 static var _cache := {}
 static var _ok := -1

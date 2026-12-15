@@ -342,9 +342,12 @@ func _rodar() -> void:
 		get_tree().quit()
 		return
 	print("== Seleção e início ==")
-	ok("os cinco kits locais carregados", Jogo.kit("tanuki") != null and Jogo.kits.size() == 5 and Jogo.kit("pantera") != null and Jogo.kit("golem") != null and Jogo.kit("arqueiro") != null and Jogo.kit("kabuto") != null)
+	var carregados := Jogo.kits.size() == Jogo.ELENCO_JOGAVEL.size()
+	for id in Jogo.ELENCO_JOGAVEL:
+		carregados = carregados and Jogo.kit(id) != null
+	ok("os %d kits locais carregados" % Jogo.ELENCO_JOGAVEL.size(), carregados)
 	var combos := 0
-	var elenco_local: Array = Jogo.ORDEM + ["tanuki"]
+	var elenco_local: Array = Jogo.ELENCO_JOGAVEL
 	for a in elenco_local:
 		for b in elenco_local:
 			await nova(a, b)
