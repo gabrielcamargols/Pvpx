@@ -1,6 +1,6 @@
 extends VisualBase
-## Golem Elemental (Tanque) — MODELO E ANIMAÇÃO PROVISÓRIOS, gerados em código a partir de
-## docs/referencias/golem_elemental.png. Substitua golem_visual.tscn pelo modelo final.
+## Golem Elemental (Tanque) — modelo Golem.fbx (Tripo) dividido em peças rígidas (partes/*.res),
+## animado por código com pivôs (sem esqueleto, então não há esticamento de malha).
 ## Gemas do peito = elementos: âmbar Terra, azul Ar, ciano Água, vermelho Fogo.
 
 const PEDRA := Color("e4e1ec")
@@ -21,18 +21,38 @@ var chamas: Node3D
 var _mats_gema: Array[StandardMaterial3D] = []
 
 
+const PARTES := "res://personagens/golem/partes/"
+const CORPO_Y := 1.2625   # altura da cintura (pivô do corpo) com o golem em pé
+
+
+func _parte(pai: Node3D, nome: String, pos: Vector3) -> Node3D:
+	## Cria o pivô e coloca a peça rígida do modelo (Golem.fbx dividido por divide_partes.gd).
+	var pv := pivo(pai, nome, pos)
+	var m := MeshInstance3D.new()
+	m.mesh = load(PARTES + nome + ".res") as Mesh
+	pv.add_child(m)
+	return pv
+
+
 func _ready() -> void:
-	var C := Estilo.Contorno.RADIAL
-	var w := 0.035
-	corpo = pivo(self, "Corpo", Vector3(0, 1.45, 0))
-	# tronco largo facetado
-	Estilo.peca(corpo, Estilo.esfera(0.82, 7, 4, 0.85), PEDRA, Vector3(0, 0.15, 0), Vector3(0, 0, 0), C, w, 0.12)
-	Estilo.peca(corpo, Estilo.caixa(0.8, 0.35, 0.6), PEDRA_SOMBRA, Vector3(0, -0.6, 0.02), Vector3.ZERO, Estilo.Contorno.CAIXA, w)
-	Estilo.peca(corpo, Estilo.esfera(0.55, 6, 3, 0.5), MUSGO, Vector3(0, 0.62, 0.1), Vector3.ZERO, Estilo.Contorno.NENHUM, 0, 0.1)
-	# gemas (frente = -Z)
-	var pos_gema := [Vector3.ZERO, Vector3(0.42, 0.25, -0.62), Vector3(0, 0.55, -0.6), Vector3(-0.42, 0.25, -0.62), Vector3(0, -0.15, -0.72)]
+	corpo = _parte(self, "corpo", Vector3(0, CORPO_Y, 0))
+	# pescoço aberto no modelo original: tampa de pedra sob a cabeça
+	var tampa := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.2
+	tm.bottom_radius = 0.17
+	tm.height = 0.1
+	tm.radial_segments = 8
+	tampa.mesh = tm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color("b9b7c8")
+	tampa.material_override = mt
+	tampa.position = Vector3(0, 0.97, 0)
+	corpo.add_child(tampa)
+	# gemas dos elementos no peito (frente = -Z)
+	var pos_gema := [Vector3.ZERO, Vector3(0.26, 0.62, -0.5), Vector3(0, 0.82, -0.46), Vector3(-0.26, 0.62, -0.5), Vector3(0, 0.42, -0.52)]
 	for e in range(1, 5):
-		var g := Estilo.peca(corpo, Estilo.esfera(0.09, 4, 2, 1.4), CORES_ELEM[e], pos_gema[e], Vector3(90, 0, 0))
+		var g := Estilo.peca(corpo, Estilo.esfera(0.07, 4, 2, 1.4), CORES_ELEM[e], pos_gema[e], Vector3(90, 0, 0))
 		var m := StandardMaterial3D.new()
 		m.albedo_color = CORES_ELEM[e]
 		m.emission_enabled = true
@@ -41,38 +61,17 @@ func _ready() -> void:
 		g.material_override = m
 		gemas.append(g)
 		_mats_gema.append(m)
-	# cabeça em cunha (ponta para baixo)
-	cabeca = pivo(corpo, "Cabeca", Vector3(0, 0.78, -0.05))
-	Estilo.peca(cabeca, Estilo.prisma(0.75, 0.45, 0.5), PEDRA, Vector3(0, 0.18, 0), Vector3(0, 0, 180), Estilo.Contorno.CAIXA, w)
-	Estilo.peca(cabeca, Estilo.caixa(0.72, 0.06, 0.46), MUSGO, Vector3(0, 0.42, 0))
-	for x in [-0.09, 0.09]:
-		var olho := Estilo.peca(cabeca, Estilo.esfera(0.035, 5, 3), Color(1, 1, 0.9), Vector3(x, 0.22, -0.2))
-		olho.material_override = Estilo.material(Color(1, 1, 0.85), Estilo.Contorno.NENHUM, 0, 1.5)
-	# braços: ombro esférico, braço fino, antebraço/punho gigante apoiado no chão
-	for lado in [-1.0, 1.0]:
-		var x: float = lado
-		var b := pivo(corpo, "Braco" + ("D" if x > 0 else "E"), Vector3(0.95 * x, 0.38, 0))
-		Estilo.peca(b, Estilo.esfera(0.33, 7, 4), PEDRA, Vector3.ZERO, Vector3.ZERO, C, w, 0.04)
-		Estilo.peca(b, Estilo.cilindro(0.12, 0.12, 0.25, 6), CORDA, Vector3(0.0, -0.33, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, 0.02)
-		Estilo.peca(b, Estilo.cilindro(0.1, 0.1, 0.55, 6), PEDRA, Vector3(0.1 * x, -0.5, 0), Vector3(0, 0, 10 * x), Estilo.Contorno.CILINDRO, w)
-		var ab := pivo(b, "Antebraco", Vector3(0.15 * x, -0.78, 0))
-		Estilo.peca(ab, Estilo.esfera(0.13, 6, 3), PEDRA, Vector3.ZERO)
-		Estilo.peca(ab, Estilo.cilindro(0.33, 0.4, 0.85, 5), PEDRA, Vector3(0.08 * x, -0.45, 0), Vector3(0, 18, 0), Estilo.Contorno.CILINDRO, w, 0.06)
-		Estilo.peca(ab, Estilo.caixa(0.3, 0.12, 0.2), MUSGO, Vector3(0.12 * x, -0.12, -0.18), Vector3(20, 0, 0))
-		# punho com dedos
-		Estilo.peca(ab, Estilo.caixa(0.7, 0.35, 0.62), PEDRA_SOMBRA, Vector3(0.08 * x, -0.98, -0.05), Vector3.ZERO, Estilo.Contorno.CAIXA, w, 0.04)
-		for f in 3:
-			Estilo.peca(ab, Estilo.caixa(0.2, 0.2, 0.22), PEDRA, Vector3(0.08 * x + (f - 1) * 0.22, -1.12, -0.32), Vector3.ZERO, Estilo.Contorno.CAIXA, 0.02, 0.02)
+	cabeca = _parte(corpo, "cabeca", Vector3(0, 1.075, 0))
+	# índice 0 = esquerda (-x), 1 = direita (+x)
+	for lado in ["n", "p"]:
+		var x: float = 1.0 if lado == "p" else -1.0
+		var b := _parte(corpo, "braco_" + lado, Vector3(0.675 * x, 0.825, 0.05))
+		var ab := _parte(b, "antebraco_" + lado, Vector3(0.05 * x, -0.4, 0))
 		bracos.append(b)
 		antebracos.append(ab)
-	# pernas curtas segmentadas
-	for lado in [-1.0, 1.0]:
-		var p := pivo(self, "Perna" + ("D" if lado > 0 else "E"), Vector3(0.36 * lado, 0.9, 0))
-		for s in 3:
-			Estilo.peca(p, Estilo.cilindro(0.2, 0.22, 0.24, 6), PEDRA if s % 2 == 0 else PEDRA_SOMBRA, Vector3(0, -0.12 - s * 0.26, 0), Vector3.ZERO, Estilo.Contorno.CILINDRO, w, 0.03)
-		Estilo.peca(p, Estilo.caixa(0.36, 0.16, 0.45), PEDRA, Vector3(0, -0.82, -0.06), Vector3.ZERO, Estilo.Contorno.CAIXA, w)
-		Estilo.peca(p, Estilo.cilindro(0.21, 0.21, 0.05, 6), MUSGO, Vector3(0, -0.25, 0))
-		pernas.append(p)
+	for lado in ["n", "p"]:
+		var x: float = 1.0 if lado == "p" else -1.0
+		pernas.append(_parte(self, "perna_" + lado, Vector3(0.3 * x, 1.2375, 0)))
 	# aura do elemento ativo (sinal ao adversário)
 	aura = MeshInstance3D.new()
 	var cil := Estilo.cilindro(1.25, 1.25, 0.06, 12)
@@ -95,7 +94,7 @@ func _ready() -> void:
 	mw.emission = Color(0.2, 0.6, 0.9)
 	mw.emission_energy_multiplier = 0.5
 	bola_agua.material_override = mw
-	bola_agua.position = Vector3(0, 1.1, -1.2)
+	bola_agua.position = Vector3(0, 1.2, -1.3)
 	bola_agua.visible = false
 	add_child(bola_agua)
 	# chamas do Berserk
@@ -122,7 +121,7 @@ func animar(dt: float) -> void:
 	var mov := l.velocidade_vis
 	var passo := sin(tempo * 7.0) * mov
 	var corpo_rx := -12.0 - 8.0 * mov
-	var corpo_y := 1.45 + absf(passo) * 0.08
+	var corpo_y := CORPO_Y + absf(passo) * 0.04
 	var corpo_ry := 0.0
 	var br := [Vector3(-passo * 28.0, 0, 0), Vector3(passo * 28.0, 0, 0)]   # anda apoiado nos punhos
 	var ab := [Vector3.ZERO, Vector3.ZERO]
@@ -173,7 +172,7 @@ func animar(dt: float) -> void:
 		corpo_rx = -25.0 + sin(tempo * 10.0) * 5.0
 	if l.morto:
 		corpo_rx = -70.0
-		corpo_y = 0.9
+		corpo_y = 0.75
 	var v := minf(1.0, 14.0 * dt)
 	corpo.rotation_degrees = corpo.rotation_degrees.lerp(Vector3(corpo_rx, corpo_ry, 0), v)
 	corpo.position.y = lerpf(corpo.position.y, corpo_y, v)
