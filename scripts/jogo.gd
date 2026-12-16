@@ -25,6 +25,7 @@ var modo_controle := "auto"     # "auto" (detecta o aparelho) · "pc" (teclado e
 var sens_h := 1.0               # mouse: multiplicador horizontal / vertical
 var sens_v := 1.0
 var inverter_y := false
+var assistencia_mira := true    # o golpe vai no oponente visível perto do centro da tela
 var fov := 68.0                 # campo de visão da câmera (graus, vertical)
 var escala_hud := 1.0           # HUD do PC
 var pixel_altura := 0           # filtro de pixel: pixels na altura da tela (0 = desligado)
@@ -51,6 +52,7 @@ func carregar_config() -> void:
 		sens_h = clampf(float(c.get_value("controles", "sens_h", sens_h)), 0.1, 4.0)
 		sens_v = clampf(float(c.get_value("controles", "sens_v", sens_v)), 0.1, 4.0)
 		inverter_y = bool(c.get_value("controles", "inverter_y", inverter_y))
+		assistencia_mira = bool(c.get_value("controles", "assistencia_mira", assistencia_mira))
 		fov = clampf(float(c.get_value("video", "fov", fov)), 55.0, 95.0)
 		escala_hud = clampf(float(c.get_value("video", "escala_hud", escala_hud)), 0.7, 1.4)
 		pixel_altura = int(c.get_value("video", "pixel_filtro", pixel_altura))
@@ -71,6 +73,7 @@ func salvar_config() -> void:
 	c.set_value("controles", "sens_h", sens_h)
 	c.set_value("controles", "sens_v", sens_v)
 	c.set_value("controles", "inverter_y", inverter_y)
+	c.set_value("controles", "assistencia_mira", assistencia_mira)
 	c.set_value("video", "fov", fov)
 	c.set_value("video", "escala_hud", escala_hud)
 	c.set_value("video", "pixel_filtro", pixel_altura)

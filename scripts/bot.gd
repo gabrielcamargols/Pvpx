@@ -17,6 +17,12 @@ var _tem_visto := false
 var _sem_ver := 0.0
 
 
+var _alvo_lento := Vector3.INF
+var _yaw_bot := NAN
+var _erro := 0.0
+var _erro_alvo := 0.0
+var _erro_t := 0.0
+
 func configurar(l: Lutador, dif: float) -> void:
 	eu = l
 	dificuldade = dif
@@ -61,14 +67,28 @@ func pensar(dt: float) -> void:
 			e.mover = Vector2.ZERO
 			return
 		alvo = _alvo_visto
-	var d := alvo - eu.global_position
+	# mira humana: o bot acompanha o alvo com atraso de reação, gira a "câmera" com velocidade limitada e
+	# erra um pouco para o lado (menos na dificuldade alta). Sem isso ele mirava perfeito e na hora.
+	var k := 1.0 - exp(-dt * lerpf(5.0, 12.0, dificuldade))
+	_alvo_lento = alvo if _alvo_lento == Vector3.INF else _alvo_lento.lerp(alvo, k)
+	var d := _alvo_lento - eu.global_position
 	d.y = 0
-	var dist := d.length() - o.kit.raio - eu.kit.raio
-	e.yaw_camera = atan2(-d.x, -d.z)
-	e.mira = alvo
+	var dist := (alvo - eu.global_position).slide(Vector3.UP).length() - o.kit.raio - eu.kit.raio
+	_erro_t -= dt
+	if _erro_t <= 0.0:
+		_erro_t = rng.randf_range(0.3, 0.8)
+		_erro_alvo = rng.randf_range(-1.0, 1.0) * lerpf(0.9, 0.3, dificuldade)    # metros para o lado
+	_erro = move_toward(_erro, _erro_alvo, dt * 1.5)
+	var desejado := atan2(-d.x, -d.z) + atan2(_erro, maxf(d.length(), 1.0))
+	if is_nan(_yaw_bot):
+		_yaw_bot = desejado
+	_yaw_bot = rotate_toward(_yaw_bot, desejado, deg_to_rad(lerpf(180.0, 400.0, dificuldade)) * dt)
+	e.yaw_camera = _yaw_bot
+	e.mira = eu.global_position + (_alvo_lento - eu.global_position).rotated(Vector3.UP, angle_difference(atan2(-d.x, -d.z), _yaw_bot))
+	e.mira.y = _alvo_lento.y
 	if eu.kit.id == "tanuki":
 		# os tiros do Tanuki voam em linha reta até o ponto da mira: mira no peito, não nos pés (senão vão ao chão)
-		e.mira = alvo + Vector3.UP * (o.centro().y - o.global_position.y)
+		e.mira = e.mira + Vector3.UP * (o.centro().y - o.global_position.y)
 	_troca_lado -= dt
 	if _troca_lado <= 0.0:
 		_troca_lado = rng.randf_range(0.5, 1.4) if eu.kit.id == "tanuki" else rng.randf_range(1.2, 2.8)
