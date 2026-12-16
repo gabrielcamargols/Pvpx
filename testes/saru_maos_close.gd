@@ -106,6 +106,21 @@ func _process(_dt: float) -> void:
 		"perfil":
 			alvo = s.global_position + Vector3.UP * 0.9
 			off = Vector3(0.0, 0.2, 3.4)
+		"palma", "dorso":
+			# câmera na normal da palma (ou do dorso) de uma mão, olhando a pegada de perto
+			var lado_m: String = Jogo.args.get("mao", "Right")
+			var skm: Skeleton3D = v.esq
+			var m: Transform3D = skm.global_transform * skm.get_bone_global_pose(v._ossos[lado_m + "Hand"])
+			alvo = m * v.PEGA_CENTRO
+			var n: Vector3 = m.basis.z.normalized() * (1.0 if modo_cam == "palma" else -1.0)
+			var lat: Vector3 = (m.basis * (v.PEGA_EIXO[lado_m] as Vector3)).normalized()
+			off = (n * 0.55 + lat * 0.12 + Vector3.UP * 0.08)
+			if modo_cam == "dorso":
+				# o dorso olha para o corpo na guarda: sai para fora do corpo e de cima, ainda do lado do dorso
+				var fora: Vector3 = alvo - (s.global_position + Vector3.UP * alvo.y)
+				fora.y = 0.0
+				fora = fora.normalized() if fora.length() > 0.01 else Vector3.RIGHT
+				off = n * 0.25 + fora * 0.45 + Vector3.UP * 0.42
 		_:
 			# entre as duas mãos, de frente e um pouco de lado (vê palma, dedos e polegar)
 			var sk: Skeleton3D = v.esq
@@ -150,7 +165,7 @@ func _medir_pegada(s: Lutador) -> String:
 		var m: Transform3D = sk.global_transform * sk.get_bone_global_pose(v._ossos[lado + "Hand"])
 		var c: Vector3 = m * v.PEGA_CENTRO
 		var dist := (c - o - d * (c - o).dot(d)).length()
-		var eixo: Vector3 = m.basis.x.normalized()
+		var eixo: Vector3 = (m.basis * (v.PEGA_EIXO[lado] as Vector3)).normalized()
 		var ang := rad_to_deg(acos(clampf(absf(eixo.dot(d)), 0.0, 1.0)))
 		var pulso := (m.origin - o - d * (m.origin - o).dot(d)).length()
 		r += "%s=%.1fmm/%.1f°(pulso %.0fmm) " % [lado, dist * 1000.0, ang, pulso * 1000.0]

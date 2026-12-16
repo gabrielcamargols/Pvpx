@@ -77,19 +77,22 @@ var _yaw_mundo_ant := 0.0      # bastão da guarda no peito em repouso; posto ap
 static var _mats := {}
 
 # ------------------------------------------------------------------ mãos e empunhadura
-## Empunhadura calculada no Blender (personagens/saru/blender/empunhadura.py sobre o rig do rig_dedos.py), no
-## quadro do osso da mão (Y do pulso às pontas, palma em +Z; unidades do modelo): a haste corre ao longo de X
-## com o eixo em PEGA_CENTRO, encostada na curva dos dedos; ângulos de fechamento (graus, eixo X local de
-## cada falange) com que os dedos envolvem a madeira sem atravessá-la (3 a 7 mm de folga).
+## Mãos reconstruídas no Blender (personagens/saru/blender/reconstroi_maos.py): cinco dedos separados com
+## 3 falanges e polegar, ossos mixamorig_<Lado>Hand<Dedo>1..3 com o X local = eixo de flexão (+ fecha para a
+## palma). Na pose de repouso a mão está aberta.
+## Empunhadura (personagens/saru/blender/empunhadura.py), no quadro do osso da mão (Y do pulso às pontas, palma
+## em +Z; unidades do modelo): a haste cruza a palma na diagonal (PEGA_EIXO, mais alta do lado do indicador)
+## com o eixo em PEGA_CENTRO, encostada na palma e na base dos dedos; os ângulos fecham cada dedo e o polegar
+## em volta dela sem atravessar a madeira (3 a 5 mm de folga).
 const DEDOS := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
-const PEGA_CENTRO := Vector3(0.0, 0.12, 0.119)
-const PEGA := {
-	"Left": {"Thumb": [27.5, 49.5, 44.0], "Index": [7.5, 12.5, 10.0], "Middle": [16.5, 27.5, 22.0],
-		"Ring": [12.0, 20.0, 16.0], "Pinky": [33.0, 55.0, 44.0]},
-	"Right": {"Thumb": [27.5, 49.5, 44.0], "Index": [9.0, 15.0, 12.0], "Middle": [25.5, 42.5, 34.0],
-		"Ring": [33.0, 55.0, 44.0], "Pinky": [33.0, 55.0, 44.0]},
-}
-const MAO_ABERTA := [-25.0, -20.0, -15.0]     # soltando o bastão: dedos estendidos
+const PEGA_CENTRO := Vector3(0.0, 0.15, 0.083)
+const PEGA_EIXO := {"Left": Vector3(0.9842, -0.1772, 0.0), "Right": Vector3(0.9842, 0.1772, 0.0)}
+const PEGA := {"Thumb": [37.5, 7.5, 60.0], "Index": [0.0, 52.5, 30.0], "Middle": [7.5, 60.0, 30.0],
+	"Ring": [15.0, 52.5, 37.5], "Pinky": [22.5, 37.5, 30.0]}
+const MAO_RELAXADA := {"Thumb": [8.0, 10.0, 10.0], "Index": [12.0, 20.0, 12.0], "Middle": [14.0, 24.0, 14.0],
+	"Ring": [16.0, 26.0, 16.0], "Pinky": [18.0, 28.0, 18.0]}
+const MAO_ABERTA := {"Thumb": [-5.0, 0.0, 0.0], "Index": [0.0, -3.0, -3.0], "Middle": [0.0, -3.0, -3.0],
+	"Ring": [0.0, -3.0, -3.0], "Pinky": [0.0, -3.0, -3.0]}
 var _pega_sinal := {"Left": 1.0, "Right": 1.0}   # lado da mão (polegar para a ponta ou para trás)
 
 
@@ -384,6 +387,9 @@ func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> B
 				base = b
 				if passo == 1:
 					_pega_sinal[lado] = s
+		# o canal da palma segue PEGA_EIXO (não o X da mão): gira a base em Z local para o eixo cair na haste
+		var e: Vector3 = PEGA_EIXO[lado]
+		base = base * Basis(Vector3(0, 0, 1), -atan2(e.y, e.x))
 		var pulso := P - base * PEGA_CENTRO
 		if mistura < 1.0:
 			pulso = gh.origin.lerp(pulso, mistura)
@@ -411,13 +417,14 @@ func _mao_soltando(lado: String, ponto: Vector3, longe: Vector3, polo: Vector3, 
 	esq.force_update_all_bone_transforms()
 
 
-## Dedos: fecha = 1 empunhadura (envolve a haste), 0 pose relaxada do modelo, -1 mão aberta.
+## Dedos: fecha = 1 empunhadura (envolve a haste), 0 relaxada (meio fechada, sem bastão), -1 aberta.
 func _dedos(lado: String, fecha: float) -> void:
-	var pega: Dictionary = PEGA[lado]
 	for f in DEDOS:
-		var ang: Array = pega[f]
+		var p: Array = PEGA[f]
+		var r: Array = MAO_RELAXADA[f]
+		var a: Array = MAO_ABERTA[f]
 		for k in 3:
-			var g: float = ang[k] * fecha if fecha >= 0.0 else MAO_ABERTA[k] * -fecha
+			var g: float = lerpf(r[k], p[k], fecha) if fecha >= 0.0 else lerpf(r[k], a[k], -fecha)
 			var i: int = _ossos[lado + "Hand" + f + str(k + 1)]
 			esq.set_bone_pose_rotation(i, (_rest_q[i] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(g)))
 	esq.force_update_all_bone_transforms()
