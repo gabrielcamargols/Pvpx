@@ -4,6 +4,8 @@ extends SceneTree
 ## corrigidos. O auto-rig espalha peso de ossos distantes (35% dos vértices); a mão direita esticava até 4,3x.
 ## Aqui cada vértice só mantém ossos a até MAX_SALTOS ligações do osso dominante (pior esticamento medido: 1,8x).
 ## Rodar: godot --headless --path . --script res://personagens/saru/gera_malha_limpa.gd
+## O Saru_rig.fbx tem 52 ossos: os 22 do Meshy mais 30 dos dedos, gerados no Blender por
+## personagens/saru/blender/rig_dedos.py (rodar de novo este script depois de reexportar o FBX).
 
 const MAX_SALTOS := 3
 
