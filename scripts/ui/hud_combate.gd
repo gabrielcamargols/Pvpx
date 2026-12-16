@@ -159,6 +159,32 @@ func _desenhar_ritmo(c: Vector2, r: float, s: float, l: Lutador, texto_ao_lado :
 		int(15.0 * s), TemaUI.AMBAR, true)
 
 
+## Assistência de mira: com o oponente visível, sem parede nem fumaça no caminho e perto do centro da tela
+## (cone que abre de perto: ±40° colado, ±15° de longe), os golpes e tiros vão nele. Desligável nas configurações.
+const ASSIST_ALCANCE := 25.0
+
+static func assistir_mira(e: Lutador.Entrada, p: Partida, l: Lutador) -> void:
+	if not Jogo.assistencia_mira or l == null:
+		return
+	var o := l.oponente
+	if o == null or o.morto or l.morto:
+		return
+	var d := o.global_position - l.global_position
+	d.y = 0.0
+	var dist := d.length()
+	if dist > ASSIST_ALCANCE or dist < 0.01:
+		return
+	var yaw_o := atan2(-d.x, -d.z)
+	var limite := clampf(atan2(2.5, dist), deg_to_rad(15.0), deg_to_rad(40.0))
+	if absf(angle_difference(e.yaw_mira, yaw_o)) > limite:
+		return
+	if ObjetoTanuki.bloqueia(l.centro(), o.centro()) or not l.linha_de_visao(o):
+		return
+	e.yaw_mira = yaw_o
+	if l.kit.id == "tanuki":
+		e.mira = o.centro()
+
+
 ## Compatibilidade com o nome antigo (testes e cenários).
 func _apertar(b: int) -> void:
 	apertar(b)
@@ -171,6 +197,7 @@ func preencher(e: Lutador.Entrada, p: Partida) -> void:
 	if p.lutador_local().kit.id=="tanuki":e.mira=p.ponto_da_mira()
 	e.yaw_mira = p.yaw_da_mira()     # mira fixa no centro da tela
 	var l := p.lutador_local()
+	assistir_mira(e, p, l)
 	if mirando_chuva or (_pendente & (1 << ULTIMATE) and l.kit.id == "arqueiro"):
 		e.mira = p.ponto_mira(l.kit.h4.alcance)
 	e.pressionado |= _pendente

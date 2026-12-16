@@ -438,6 +438,9 @@ func _config_controles(c: Control, pc: bool) -> void:
 		_deslizante(c, "Sensibilidade da câmera (toque)", 0.5, 2.0, 0.05, Jogo.sensibilidade, _pct, func(x):
 			Jogo.sensibilidade = x
 			Jogo.salvar_config())
+	_opcoes(c, "Assistência de mira", [["Ligada", true], ["Desligada", false]], Jogo.assistencia_mira, func(x):
+		Jogo.assistencia_mira = x
+		Jogo.salvar_config())
 	_deslizante(c, "Campo de visão da câmera", 55.0, 95.0, 1.0, Jogo.fov, func(x): return "%d°" % roundi(x), func(x):
 		Jogo.fov = x
 		if partida and partida.camera:

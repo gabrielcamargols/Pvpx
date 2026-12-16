@@ -972,6 +972,7 @@ func andar_com(teclas: Array, quadros: int, l: Lutador) -> Vector3:
 
 
 func teste_pc(k: String) -> void:
+	Jogo.assistencia_mira = false   # aqui se mede que o golpe segue a câmera (a assistência tem teste próprio)
 	if partida:
 		partida.queue_free()
 		await frames(1)
@@ -1157,6 +1158,7 @@ func teste_pc(k: String) -> void:
 	partida.queue_free()
 	partida = null
 	await frames(2)
+	Jogo.assistencia_mira = true
 
 
 ## Modo toque: o teclado e o mouse (como mouse) não comandam o personagem — um modo por vez.
