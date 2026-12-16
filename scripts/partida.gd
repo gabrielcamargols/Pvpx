@@ -650,7 +650,7 @@ func log_eventos() -> Array:
 
 
 func _tratar_evento(tipo: String, d: Dictionary) -> void:
-	if modo == "teste" and not Jogo.args.has("visual"):
+	if (modo == "teste" and not Jogo.args.has("visual")) or Jogo.args.has("sem_efeitos"):
 		return
 	match tipo:
 		"tanuki_voo":
