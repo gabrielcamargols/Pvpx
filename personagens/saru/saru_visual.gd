@@ -76,6 +76,22 @@ var _s_ik_pernas := false
 var _yaw_mundo_ant := 0.0      # bastão da guarda no peito em repouso; posto após o FK
 static var _mats := {}
 
+# ------------------------------------------------------------------ mãos e empunhadura
+## Empunhadura calculada no Blender (personagens/saru/blender/empunhadura.py sobre o rig do rig_dedos.py), no
+## quadro do osso da mão (Y do pulso às pontas, palma em +Z; unidades do modelo): a haste corre ao longo de X
+## com o eixo em PEGA_CENTRO, encostada na curva dos dedos; ângulos de fechamento (graus, eixo X local de
+## cada falange) com que os dedos envolvem a madeira sem atravessá-la (3 a 7 mm de folga).
+const DEDOS := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
+const PEGA_CENTRO := Vector3(0.0, 0.12, 0.119)
+const PEGA := {
+	"Left": {"Thumb": [27.5, 49.5, 44.0], "Index": [7.5, 12.5, 10.0], "Middle": [16.5, 27.5, 22.0],
+		"Ring": [12.0, 20.0, 16.0], "Pinky": [33.0, 55.0, 44.0]},
+	"Right": {"Thumb": [27.5, 49.5, 44.0], "Index": [9.0, 15.0, 12.0], "Middle": [25.5, 42.5, 34.0],
+		"Ring": [33.0, 55.0, 44.0], "Pinky": [33.0, 55.0, 44.0]},
+}
+const MAO_ABERTA := [-25.0, -20.0, -15.0]     # soltando o bastão: dedos estendidos
+var _pega_sinal := {"Left": 1.0, "Right": 1.0}   # lado da mão (polegar para a ponta ou para trás)
+
 
 func _ready() -> void:
 	corpo = pivo(self, "Corpo", Vector3.ZERO)
@@ -327,10 +343,84 @@ func _ik_ossos(n_a: String, n_b: String, n_c: String, alvo_c: Vector3, polo_c: V
 
 
 func _maos_no_bastao(z_dir: float, z_esq: float, esq_livre := false) -> void:
-	_ik("Right", _no_bastao(z_dir), Vector3(0.55, 0.7, 0.35))
+	_empunhar("Right", _no_bastao(z_dir), Vector3(0.55, 0.7, 0.35))
+	_dedos("Right", 1.0)
 	if not esq_livre:
-		if not _ik("Left", _no_bastao(z_esq), Vector3(-0.55, 0.7, 0.35)):
-			pass
+		_empunhar("Left", _no_bastao(z_esq), Vector3(-0.55, 0.7, 0.35))
+		_dedos("Left", 1.0)
+	else:
+		_dedos("Left", 0.0)            # mão solta (golpes de uma mão): pose relaxada do modelo
+
+
+## Leva a mão até o bastão com a haste dentro da palma: orienta a mão para o canal da palma (X local) seguir a
+## haste, com o giro em volta dela que menos torce o pulso; o alvo do pulso fica deslocado para o centro do
+## canal cair no eixo da haste; o IK do braço leva o pulso até lá. `ponto` está no eixo da haste (Corpo).
+## Devolve a base global da mão (espaço do esqueleto) usada, para quem precisar misturar.
+func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> Basis:
+	var h: int = _ossos[lado + "Hand"]
+	var fa: int = _ossos[lado + "ForeArm"]
+	var rel := corpo.global_transform.affine_inverse() * esq.global_transform
+	var P := rel.affine_inverse() * ponto
+	var D := (rel.affine_inverse().basis * _bd).normalized()
+	var base := Basis()
+	for passo in 2:
+		var gf := esq.get_bone_global_pose(fa)
+		var gh := esq.get_bone_global_pose(h)
+		var f := (gh.origin - gf.origin).normalized()
+		# a palma "natural" para esse antebraço: a mão com a rotação de repouso em relação a ele
+		var z_nat := (gf.basis * esq.get_bone_rest(h).basis).orthonormalized().z
+		var melhor := -INF
+		for s: float in [1.0, -1.0]:
+			var x := D * s
+			var y := f - x * f.dot(x)
+			if y.length() < 1e-3:
+				y = gh.basis.orthonormalized().y
+			y = y.normalized()
+			var b := Basis(x, y, x.cross(y))
+			# continua no mesmo lado se o outro não for claramente melhor (sem trocar a mão a cada quadro)
+			var nota := b.z.dot(z_nat) + (0.35 if s == _pega_sinal[lado] else 0.0)
+			if nota > melhor:
+				melhor = nota
+				base = b
+				if passo == 1:
+					_pega_sinal[lado] = s
+		var pulso := P - base * PEGA_CENTRO
+		if mistura < 1.0:
+			pulso = gh.origin.lerp(pulso, mistura)
+		_ik_ossos(lado + "Arm", lado + "ForeArm", lado + "Hand", rel * pulso, polo)
+	var pai := esq.get_bone_global_pose(fa).basis.orthonormalized()
+	var atual := esq.get_bone_global_pose(h).basis.orthonormalized()
+	var q := atual.get_rotation_quaternion().slerp(base.get_rotation_quaternion(), mistura)
+	esq.set_bone_pose_rotation(h, (pai.inverse() * Basis(q)).get_rotation_quaternion())
+	esq.force_update_all_bone_transforms()
+	return base
+
+
+## Mão saindo da haste (sai 0..1): parte da empunhadura e leva o pulso até `longe` (Corpo); a mão volta à
+## rotação de repouso em relação ao antebraço conforme se afasta.
+func _mao_soltando(lado: String, ponto: Vector3, longe: Vector3, polo: Vector3, sai: float) -> void:
+	_empunhar(lado, ponto, polo)
+	if sai <= 0.0:
+		return
+	var h: int = _ossos[lado + "Hand"]
+	var rel := corpo.global_transform.affine_inverse() * esq.global_transform
+	var pulso := rel * esq.get_bone_global_pose(h).origin
+	var local_pega := esq.get_bone_pose_rotation(h)
+	_ik_ossos(lado + "Arm", lado + "ForeArm", lado + "Hand", pulso.lerp(longe, sai), polo)
+	esq.set_bone_pose_rotation(h, local_pega.slerp(_rest_q[h] as Quaternion, sai))
+	esq.force_update_all_bone_transforms()
+
+
+## Dedos: fecha = 1 empunhadura (envolve a haste), 0 pose relaxada do modelo, -1 mão aberta.
+func _dedos(lado: String, fecha: float) -> void:
+	var pega: Dictionary = PEGA[lado]
+	for f in DEDOS:
+		var ang: Array = pega[f]
+		for k in 3:
+			var g: float = ang[k] * fecha if fecha >= 0.0 else MAO_ABERTA[k] * -fecha
+			var i: int = _ossos[lado + "Hand" + f + str(k + 1)]
+			esq.set_bone_pose_rotation(i, (_rest_q[i] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(g)))
+	esq.force_update_all_bone_transforms()
 
 
 # ------------------------------------------------------------------ animar
@@ -382,9 +472,12 @@ func animar(dt: float) -> void:
 	# IK das mãos depois de combinar as camadas: pegada firme, cotovelos livres para dobrar
 	_maos_no_bastao(pega_z[0], pega_z[1], esq_livre)
 	if l.acao == SaruCombate.SALTO and _s_esq_k > 0.0:
-		# braço esquerdo abre para equilibrar e volta ao bastão (sem saltar de um ponto ao outro)
+		# troca de pegada: os dedos abrem primeiro e só então a mão sai da haste; o braço abre para equilibrar.
+		# Na volta a mão chega aberta à haste e os dedos fecham de novo em volta dela.
 		var aberta := Vector3(-0.55, 1.02 + modelo.position.y, -0.18)
-		_ik("Left", _no_bastao(pega_z[1]).lerp(aberta, _s_esq_k), Vector3(-0.6, 0.3, 0.4))
+		_mao_soltando("Left", _no_bastao(pega_z[1]), aberta, Vector3(-0.6, 0.3, 0.4), smoothstep(0.15, 1.0, _s_esq_k))
+		var k := _s_esq_k
+		_dedos("Left", lerpf(1.0, -1.0, smoothstep(0.0, 0.3, k)) if k < 0.65 else lerpf(-1.0, -0.3, smoothstep(0.65, 1.0, k)))
 	_aplicar_transicao(dt, pega_z, esq_livre)
 	_atualizar_rastro(l)
 	if l.acao != SaruCombate.SALTO:
