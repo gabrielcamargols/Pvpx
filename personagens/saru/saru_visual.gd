@@ -42,6 +42,29 @@ var _etapa_ant := 0
 var _ind: SaruIndicadores
 var _frente := 1.25
 var _disco: MeshInstance3D
+# bastão atual (para a transição entre poses)
+var _bp := Vector3.ZERO
+var _bd := Vector3.FORWARD
+var _bt := 0.75
+var _be := 1.0
+# camada inferior (locomoção): velocidade medida no visual, fase da passada, frenagem, guarda
+const ALT_TORNOZELO := 0.075
+var _vel_m := Vector3.ZERO
+var _pos_ant := Vector3.INF
+var _fase_m := 0.0
+var _freio := 0.0
+var _mov_k := 0.0
+var _corrida := 0.0
+var _guarda_off := 0.0
+var _postura := {}
+var _alvos_pe := {}
+# transição suave entre ações (pose final de cada quadro, congelada quando a ação muda)
+var _ult_pose := {}
+var _snap := {}
+var _cf_t := 1.0
+var _cf_dur := 0.0
+var _acao_pose := ""
+var _guarda_pendente: Array = []      # bastão da guarda no peito em repouso; posto após o FK
 static var _mats := {}
 
 
@@ -77,8 +100,10 @@ func _ready() -> void:
 	_rastro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rastro)
 	# pose de guarda já no início (retratos, vitrine e menu, que não animam)
-	_pose_guarda(0.0)
+	_postura = {"agacha": 0.0, "abre": 0.0, "avanco": 0.0}
+	_camada_superior_guarda()
 	_aplicar_deltas()
+	_por_guarda()
 	_maos_no_bastao(0.0, 0.26)
 
 
@@ -203,6 +228,10 @@ func _bastao(pega: Vector3, dir: Vector3, frente: float, tras: float, esp := 1.0
 	_pos_tubo("ponta_tras", tras - 0.06, tras, 0.034 * esp)
 	_pos_tubo("faixa", -0.34, 0.1, 0.031 * esp)
 	_frente = frente
+	_bp = pega
+	_bd = d
+	_bt = tras
+	_be = esp
 
 
 ## Ponto do bastão (Corpo) a `z` do ponto da pega ao longo da ponta.
@@ -256,9 +285,14 @@ func _girar_osso(osso: int, de: Vector3, para: Vector3) -> void:
 ## IK de dois ossos: leva a mão (lado "Left"/"Right") até `alvo` (Corpo), cotovelo para o lado de `polo`.
 ## Devolve false se o alvo está fora do alcance do braço (a mão fica esticada na direção dele).
 func _ik(lado: String, alvo_c: Vector3, polo_c: Vector3) -> bool:
-	var a: int = _ossos[lado + "Arm"]
-	var b: int = _ossos[lado + "ForeArm"]
-	var c: int = _ossos[lado + "Hand"]
+	return _ik_ossos(lado + "Arm", lado + "ForeArm", lado + "Hand", alvo_c, polo_c)
+
+
+## IK de dois ossos genérico (braço: Arm/ForeArm/Hand; perna: UpLeg/Leg/Foot).
+func _ik_ossos(n_a: String, n_b: String, n_c: String, alvo_c: Vector3, polo_c: Vector3) -> bool:
+	var a: int = _ossos[n_a]
+	var b: int = _ossos[n_b]
+	var c: int = _ossos[n_c]
 	var alvo := _para_esq(alvo_c)
 	var polo := _para_esq(polo_c)
 	var A := esq.get_bone_global_pose(a).origin
@@ -300,19 +334,27 @@ func animar(dt: float) -> void:
 	modelo.position.y = 0.0
 	var alvo_morte := 1.0 if l.morto else 0.0
 	_t_morte = move_toward(_t_morte, alvo_morte, dt * 2.5)
-	var vel := clampf(l.velocidade_vis, 0.0, 1.2)
-	_passo += dt * (2.0 + 9.0 * vel)
+	_medir_movimento(dt)
+	_atualizar_guarda(dt)
 	_eventos_locais()
+	_inicio_transicao()
+	var corpo_inteiro := l.acao in [SaruCombate.SALTO, SaruCombate.ULT] or _t_morte > 0.0
+	_postura = {"agacha": 0.0, "abre": 0.0, "avanco": 0.0}
+	_guarda_pendente = []
 	var esq_livre := false
-	var pega_z := [0.0, 0.26]
-	_disco.visible = false     # z da mão direita e da esquerda no bastão
+	var pega_z := [0.0, 0.26]        # z da mão direita e da esquerda no bastão
+	_disco.visible = false
+	# camada superior (coluna, cabeça, ombros, braços, bastão) — ou o corpo inteiro no salto e na ultimate
 	match l.acao:
 		SaruCombate.COMBO: esq_livre = _pose_ataque(l)
 		SaruCombate.EXT: _pose_extensao(l)
 		SaruCombate.DEFESA: pega_z = _pose_defesa(l, dt)
 		SaruCombate.SALTO: pega_z = _pose_salto(l)
 		SaruCombate.ULT: pega_z = _pose_ult(l)
-		_: _pose_guarda(vel)
+		_: _camada_superior_guarda()
+	# camada inferior (quadril, pernas, pés): passadas na velocidade real, também durante golpes e defesa
+	if not corpo_inteiro:
+		_camada_inferior(dt)
 	if l.atordoado_t > 0.0 and not l.morto:
 		_rot("Head", Vector3.FORWARD, sin(tempo * 9.0) * 14.0)
 		_rot("Spine1", Vector3.RIGHT, 12.0)
@@ -322,22 +364,216 @@ func animar(dt: float) -> void:
 		corpo.rotation.x = deg_to_rad(80.0 * _t_morte)       # Saru_Death: tomba para trás
 		corpo.position.y = 0.15 * _t_morte
 	_aplicar_deltas()
+	_por_guarda()
+	if not corpo_inteiro:
+		_pernas_ik()
+	# IK das mãos depois de combinar as camadas: pegada firme, cotovelos livres para dobrar
 	_maos_no_bastao(pega_z[0], pega_z[1], esq_livre)
+	_aplicar_transicao(dt, pega_z, esq_livre)
 	_atualizar_rastro(l)
 
 
-## Idle / corrida: bastão atravessado na frente do peito, ponta para a esquerda e para cima.
-func _pose_guarda(vel: float) -> void:
-	var k := clampf(vel, 0.0, 1.0)
-	var s := sin(_passo)
+# ------------------------------------------------------------------ locomoção (duas camadas)
+
+## Velocidade medida pelo deslocamento do próprio lutador (vale igual no convidado da rede) e frenagem.
+func _medir_movimento(dt: float) -> void:
+	var p := lutador.global_position
+	if _pos_ant == Vector3.INF:
+		_pos_ant = p
+	var v := (p - _pos_ant) / maxf(dt, 1e-4)
+	v.y = 0.0
+	_pos_ant = p
+	if lutador.acao == SaruCombate.SALTO:
+		v = Vector3.ZERO                 # o salto não é passada
+	elif v.length() > 25.0:
+		v = _vel_m                       # teleporte (reinício)
+	var antes := _vel_m.length()
+	_vel_m = _vel_m.lerp(v, 1.0 - exp(-dt * 14.0))
+	var vl := _vel_m.length()
+	var acel := (vl - antes) / maxf(dt, 1e-4)
+	var alvo_freio := clampf(-acel / 16.0, 0.0, 1.0) if vl > 0.5 else 0.0
+	_freio = move_toward(_freio, alvo_freio, dt * (7.0 if alvo_freio > _freio else 2.5))
+	_mov_k = move_toward(_mov_k, smoothstep(0.1, 1.0, vl), dt * 6.0)
+	_corrida = move_toward(_corrida, smoothstep(2.2, 5.2, vl), dt * 4.0)
+
+
+## Guarda: perto do oponente, o corpo fica virado para ele e as pernas andam de lado ou de ré.
+## Só visual — os golpes já miram pela câmera no início (Lutador._mirar_camera).
+func _atualizar_guarda(dt: float) -> void:
+	var l := lutador
+	var alvo := 0.0
+	var o := l.oponente
+	if l.acao == "" and not l.morto and o != null and not o.morto:
+		var d := o.global_position - l.global_position
+		d.y = 0.0
+		var dist := d.length()
+		if dist > 0.1:
+			var yaw_o := atan2(-d.x, -d.z)
+			var w := smoothstep(9.0, 5.5, dist)
+			if _vel_m.length() > 3.5:
+				var yaw_m := atan2(-_vel_m.x, -_vel_m.z)
+				if absf(angle_difference(yaw_o, yaw_m)) > deg_to_rad(115.0):
+					w = 0.0          # fugindo a toda velocidade: vira e corre
+			alvo = angle_difference(l.yaw, yaw_o) * w
+	_guarda_off = lerp_angle(_guarda_off, alvo, 1.0 - exp(-dt * (25.0 if l.acao != "" else 8.0)))
+	corpo.rotation.y = _guarda_off
+
+
+## Camada inferior: quadril baixo, pés com IK. No apoio o pé fica plantado (anda para trás na velocidade real
+## do corpo); no balanço volta num arco. Serve para qualquer direção (frente, lado, ré) e para a frenagem.
+func _camada_inferior(dt: float) -> void:
+	var v := _vel_m.length()
+	var run := _corrida
+	var k := _mov_k
+	var beta := lerpf(0.6, 0.36, run)                   # fração do ciclo com o pé no chão
+	var a_max := lerpf(0.3, 0.43, run)                   # meia passada máxima (alcance da perna agachada)
+	var periodo := 1.0
+	if v > 0.05:
+		periodo = clampf(2.0 * a_max / (v * beta), 0.33, 1.1)   # cadência rápida: o pé de apoio não desliza
+	_fase_m = fposmod(_fase_m + dt / periodo * smoothstep(0.05, 0.35, v), 1.0)
+	var vl := corpo.global_transform.basis.inverse() * _vel_m
+	vl.y = 0.0
+	var dir := vl.normalized() if vl.length() > 0.05 else Vector3.FORWARD
+	var a := minf(v * periodo * beta * 0.5, a_max) * (1.0 - 0.45 * absf(dir.x))     # de lado: passos curtos, sem cruzar
+	var agacha := 0.08 + 0.03 * run + float(_postura["agacha"]) + 0.06 * _freio
+	var bob := lerpf(0.018, 0.045, run) * k
+	var fb := fposmod(_fase_m * 2.0 - beta * 0.5, 1.0)
+	modelo.position.y = -agacha - bob * (0.5 + 0.5 * cos(TAU * fb))
+	var x_esq := 0.0
+	for lado in ["Left", "Right"]:
+		var ph := fposmod(_fase_m + (0.0 if lado == "Left" else 0.5), 1.0)
+		var x := 0.0
+		var lift := 0.0
+		var pitch := 0.0
+		if ph < beta:
+			var u := ph / beta
+			x = lerpf(a, -a, u)
+			pitch = 22.0 * smoothstep(0.55, 1.0, u)             # calcanhar sobe no fim do apoio
+		else:
+			var u := (ph - beta) / (1.0 - beta)
+			x = lerpf(-a, a, smoothstep(0.0, 1.0, u))
+			lift = lerpf(0.08, 0.2, run) * sin(PI * u)
+			pitch = lerpf(22.0, -14.0, smoothstep(0.0, 0.45, u)) * (1.0 - smoothstep(0.8, 1.0, u))
+		if lado == "Left":
+			x_esq = x / maxf(a, 0.01)
+		var sx := -1.0 if lado == "Left" else 1.0
+		# parado: base de luta (pé esquerdo à frente); andando: passada na direção do movimento
+		var base := Vector3(sx * (0.17 + float(_postura["abre"])), 0.0, (-0.14 if lado == "Left" else 0.12))
+		base.z -= float(_postura["avanco"]) * (1.0 if lado == "Left" else -0.4)
+		var marcha := Vector3(sx * 0.13, 0.0, 0.0) + dir * x
+		var pos := base.lerp(marcha, k)
+		pos += dir * 0.2 * _freio * (1.0 if lado == "Left" else 0.6)      # freando: pés à frente, corpo atrás
+		pos.y = ALT_TORNOZELO + lift * k
+		_alvos_pe[lado] = [pos, pitch * k]
+	# pelve: gira com a perna que avança e inclina para a frente ao correr; a coluna compensa
+	var frente_k := -dir.z * k
+	var giro := (5.0 + 7.0 * run) * x_esq * frente_k
+	_rot("Hips", Vector3.UP, -giro)
+	_rot("Hips", Vector3.RIGHT, (3.0 + 10.0 * run) * frente_k - 8.0 * _freio)
+	_rot("Hips", Vector3.FORWARD, 3.0 * sin(TAU * _fase_m) * k)
+	_rot("Spine", Vector3.UP, giro * 0.85)
+
+
+func _pernas_ik() -> void:
+	for lado in ["Left", "Right"]:
+		var alvo: Array = _alvos_pe[lado]
+		var sx := -1.0 if lado == "Left" else 1.0
+		_ik_ossos(lado + "UpLeg", lado + "Leg", lado + "Foot", alvo[0], Vector3(sx * 0.15, 0.45, -0.9))
+		_pe_plano(lado, alvo[1])
+
+
+## Pé paralelo ao chão (mais a inclinação do passo), independente de como a perna dobrou.
+func _pe_plano(lado: String, pitch: float) -> void:
+	var f: int = _ossos[lado + "Foot"]
+	var pai := esq.get_bone_parent(f)
+	var alvo := Basis(Quaternion(Vector3.RIGHT, deg_to_rad(pitch))) * Basis(_glob_q[f] as Quaternion)
+	var pb := esq.get_bone_global_pose(pai).basis.orthonormalized()
+	esq.set_bone_pose_rotation(f, (pb.inverse() * alvo).get_rotation_quaternion())
+	esq.force_update_all_bone_transforms()
+
+
+## Camada superior em locomoção: guarda baixa parado/andando, bastão carregado na corrida. O tronco
+## contra-gira à pelve e o bastão balança no ritmo das passadas; as mãos seguem o bastão por IK.
+func _camada_superior_guarda() -> void:
+	var k := _mov_k
+	var run := _corrida * k
+	var ph := TAU * _fase_m
 	var resp := sin(tempo * 2.4) * 0.012 * (1.0 - k)
-	_pernas(k, s)
-	_rot("Spine", Vector3.RIGHT, 8.0 + 10.0 * k)
-	_rot("Head", Vector3.RIGHT, -6.0 - 8.0 * k)
-	modelo.position.y = -0.04 - absf(s) * 0.05 * k + resp
-	var pega := Vector3(0.17, 0.93 + resp + absf(s) * 0.02 * k, -0.28)
-	var d := Vector3(-0.86, 0.36 - 0.1 * k, -0.38)
-	_bastao(pega, d, 1.25, 0.75)
+	_rot("Spine", Vector3.RIGHT, 7.0 + 20.0 * run - 18.0 * _freio)
+	_rot("Spine1", Vector3.RIGHT, 3.0 + 5.0 * run)
+	_rot("Spine2", Vector3.UP, -6.0)
+	_rot("Head", Vector3.RIGHT, -(7.0 + 24.0 * run) + 12.0 * _freio)
+	_rot("Head", Vector3.UP, 6.0)
+	# posições no "peito em repouso" (corpo ereto, sem agachar): depois do FK elas seguem o peito, então a
+	# inclinação e o giro do tronco não esticam nem fecham os braços. Cotovelos ~110–130° na guarda.
+	var pega_g := Vector3(0.1, 0.92 + resp, -0.32)
+	var dir_g := Vector3(-0.92, 0.25, -0.3)
+	var pega_c := Vector3(0.2, 0.8, -0.12)
+	var dir_c := Vector3(-0.85, 0.15, -0.5)
+	var pega := pega_g.lerp(pega_c, run)
+	var d := dir_g.lerp(dir_c, run).normalized()
+	# balanço sincronizado com as passadas: as mãos sobem/descem e vão e voltam; o bastão gira um pouco
+	pega += Vector3(0.025 * sin(ph), 0.025 * absf(sin(ph)) - 0.012, 0.05 * sin(ph)) * k
+	d = d.rotated(Vector3.UP, deg_to_rad(9.0 * sin(ph) * k)).rotated(Vector3.RIGHT, deg_to_rad(6.0 * cos(2.0 * ph) * k))
+	pega += Vector3(0.0, 0.03, -0.08) * _freio
+	d = d.rotated(Vector3.RIGHT, deg_to_rad(-10.0 * _freio)).normalized()
+	_guarda_pendente = [pega, d]
+
+
+## Leva o bastão da guarda (definido no peito em repouso) para o peito atual, depois do FK.
+func _por_guarda() -> void:
+	if _guarda_pendente.is_empty():
+		return
+	var peito: int = _ossos["Spine2"]
+	var delta := esq.get_bone_global_pose(peito) * esq.get_bone_global_rest(peito).affine_inverse()
+	var rel := corpo.global_transform.affine_inverse() * esq.global_transform
+	# o repouso é o corpo ereto e sem agachar: tira o deslocamento do modelo antes de aplicar o peito
+	var rel0 := rel.translated(Vector3(0, -modelo.position.y, 0))
+	var pega: Vector3 = rel * (delta * (rel0.affine_inverse() * (_guarda_pendente[0] as Vector3)))
+	var d: Vector3 = rel.basis * (delta.basis * (rel0.basis.inverse() * (_guarda_pendente[1] as Vector3)))
+	_bastao(pega, d.normalized(), 1.25, 0.75)
+
+
+# ------------------------------------------------------------------ transição entre ações
+
+func _inicio_transicao() -> void:
+	var l := lutador
+	if l.acao == _acao_pose:
+		return
+	if not _ult_pose.is_empty():
+		_snap = _ult_pose
+		_cf_t = 0.0
+		if _acao_pose in [SaruCombate.SALTO, SaruCombate.ULT]:
+			_cf_dur = 0.25           # salto e ultimate devolvem o corpo à locomoção devagar
+		elif l.acao in [SaruCombate.COMBO, SaruCombate.EXT, SaruCombate.DEFESA]:
+			_cf_dur = 0.08           # entrar num golpe: rápido, dentro da antecipação
+		elif l.acao != "":
+			_cf_dur = 0.1
+		else:
+			_cf_dur = 0.16
+	_acao_pose = l.acao
+
+
+func _aplicar_transicao(dt: float, pega_z: Array, esq_livre: bool) -> void:
+	_cf_t += dt
+	if _cf_t < _cf_dur and not _snap.is_empty():
+		var w := smoothstep(0.0, 1.0, _cf_t / _cf_dur)
+		var rots: Array = _snap["rots"]
+		for i in esq.get_bone_count():
+			esq.set_bone_pose_rotation(i, (rots[i] as Quaternion).slerp(esq.get_bone_pose_rotation(i), w))
+		modelo.position.y = lerpf(_snap["my"], modelo.position.y, w)
+		corpo.position.y = lerpf(_snap["cy"], corpo.position.y, w)
+		var d: Vector3 = (_snap["dir"] as Vector3).lerp(_bd, w)
+		_bastao((_snap["pega"] as Vector3).lerp(_bp, w), d if d.length() > 0.01 else _bd,
+			lerpf(_snap["frente"], _frente, w), lerpf(_snap["tras"], _bt, w), lerpf(_snap["esp"], _be, w))
+		esq.force_update_all_bone_transforms()
+		var pz: Array = _snap["pz"]
+		_maos_no_bastao(lerpf(pz[0], pega_z[0], w), lerpf(pz[1], pega_z[1], w), esq_livre)
+	var rots2 := []
+	for i in esq.get_bone_count():
+		rots2.append(esq.get_bone_pose_rotation(i))
+	_ult_pose = {"rots": rots2, "my": modelo.position.y, "cy": corpo.position.y, "pega": _bp, "dir": _bd,
+		"frente": _frente, "tras": _bt, "esp": _be, "pz": pega_z}
 
 
 ## Pernas: corrida (fase s) misturada com a base levemente flexionada.
@@ -382,12 +618,8 @@ func _pose_ataque(l: Lutador) -> bool:
 	_rot("Spine2", Vector3.UP, -giro * 0.2)
 	_rot("Spine", Vector3.RIGHT, 14.0)
 	_rot("Head", Vector3.UP, giro * 0.6)
-	_pernas(0.0, 0.0)
-	_rot("LeftUpLeg", Vector3.RIGHT, -16.0)
-	_rot("RightUpLeg", Vector3.RIGHT, 10.0)
-	modelo.position.y = -0.08
-	if etapa == 3:
-		modelo.position.y = -0.1 + 0.06 * sin(clampf((t - t0) / maxf(t1, 0.01), 0.0, 1.0) * PI)
+	# pernas: base mais aberta e baixa no golpe (a camada inferior continua andando a 45%)
+	_postura = {"agacha": 0.03 + 0.03 * ext, "abre": 0.05 + 0.04 * ext, "avanco": 0.12 * ext + (0.06 if etapa == 3 else 0.0)}
 	var dir := Vector3(sin(rad), 0.0, -cos(rad))
 	var altura := 0.98
 	if etapa == 2:
@@ -410,11 +642,7 @@ func _pose_extensao(l: Lutador) -> void:
 	_rot("Spine", Vector3.UP, 22.0 * firme)
 	_rot("Spine", Vector3.RIGHT, 10.0 + 8.0 * firme)
 	_rot("Head", Vector3.UP, -18.0 * firme)
-	_rot("LeftUpLeg", Vector3.RIGHT, -32.0 * firme)
-	_rot("LeftLeg", Vector3.RIGHT, 30.0 * firme)
-	_rot("RightUpLeg", Vector3.RIGHT, 18.0 * firme)
-	_rot("RightLeg", Vector3.RIGHT, 22.0 * firme)
-	modelo.position.y = -0.08 * firme
+	_postura = {"agacha": 0.06 * firme, "abre": 0.04 * firme, "avanco": 0.3 * firme}       # finca os pés em avanço
 	var ponta := SaruCombate.ponta_ext(l)
 	var recuo := 0.1 * (1.0 - smoothstep(P.q_preparo * 0.5, P.q_preparo, t)) * firme
 	var pega := Vector3(0.1, P.altura_golpe - 0.08, -0.16 + recuo)
@@ -429,11 +657,8 @@ func _pose_defesa(l: Lutador, dt: float) -> Array:
 	if l.fase == "recuperacao":
 		k = 1.0 - smoothstep(0.0, P.def_recuperacao, l._t_fase())
 	_giro_def += dt * lerpf(4.0, 26.0, k)
-	_pernas(0.0, 0.0)
 	_rot("Spine", Vector3.RIGHT, 12.0)
-	_rot("LeftUpLeg", Vector3.RIGHT, -12.0)
-	_rot("RightUpLeg", Vector3.RIGHT, 6.0)
-	modelo.position.y = -0.07
+	_postura = {"agacha": 0.05 * k, "abre": 0.06 * k, "avanco": 0.1 * k}
 	var centro := Vector3(0.0, 1.03, -0.4)
 	var d := Vector3(cos(_giro_def), sin(_giro_def), 0.0).lerp(Vector3(-0.86, 0.36, -0.38), 1.0 - k)
 	_bastao(centro, d, 1.0, 1.0)
