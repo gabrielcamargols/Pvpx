@@ -515,7 +515,7 @@ func animar(dt: float) -> void:
 		SaruCombate.COMBO:
 			esq_livre = _pose_ataque(l)
 			pega_z = [0.0, _combo_zesq]
-		SaruCombate.EXT: _pose_extensao(l)
+		SaruCombate.EXT: pega_z = _pose_extensao(l)
 		SaruCombate.DEFESA:
 			pega_z = _pose_defesa(l, dt)
 			esq_livre = _s_esq_k > 0.0
@@ -999,19 +999,95 @@ func _golpe_pirueta(l: Lutador, P: ParametrosSaru, fase: int, u: float, s: float
 	return c
 
 
-## Saru_Staff_Extend / Saru_Staff_Retract: o bastão sai na linha da mira com a ponta em SaruCombate.ponta_ext.
-func _pose_extensao(l: Lutador) -> void:
+## Bastão Extensível (Q) — Saru_Staff_Extend / Saru_Staff_Retract. Estocada em três tempos, nos tempos do
+## combate (q_preparo → q_ativo → q_recuperacao):
+##   recolhimento: olhar na mira, joelhos flexionados, peso na perna de trás, cotovelo direito junto às costelas
+##     e a mão esquerda trazendo a haste da diagonal da guarda para a linha do golpe;
+##   estocada: o pé da frente firma, o quadril gira e leva o peso à frente, o ombro direito acompanha, o
+##     cotovelo abre rápido (fica levemente flexionado) e o joelho da frente absorve o avanço do tronco;
+##   retração: o cotovelo recolhe e a esquerda guia o bastão de volta à diagonal da guarda; quadril ao centro.
+## A ponta visual fica, no mundo, exatamente a SaruCombate.ponta_ext do Saru na direção da mira (a mesma conta
+## do acerto); só o trecho à frente da pegada se estende. As duas mãos ficam na haste o tempo todo.
+const EXT_GUARDA_PEGA := Vector3(0.1, 0.92, -0.32)
+const EXT_GUARDA_DIR := Vector3(-0.92, 0.25, -0.3)
+const EXT_ZESQ := 0.3                  # mão esquerda à frente da direita, na haste
+
+func _pose_extensao(l: Lutador) -> Array:
 	var P := SaruCombate.par(l)
 	var t := l.acao_t
-	var firme := smoothstep(0.0, P.q_preparo, t)
-	_rot("Spine", Vector3.UP, 22.0 * firme)
-	_rot("Spine", Vector3.RIGHT, 10.0 + 8.0 * firme)
-	_rot("Head", Vector3.UP, -18.0 * firme)
-	_postura = {"agacha": 0.06 * firme, "abre": 0.04 * firme, "avanco": 0.3 * firme}       # finca os pés em avanço
+	var u := clampf(t / P.q_preparo, 0.0, 1.0)                                  # recolhimento
+	var s := clampf((t - P.q_preparo) / P.q_ativo, 0.0, 1.0)                   # estocada
+	var r := clampf((t - P.q_preparo - P.q_ativo) / P.q_recuperacao, 0.0, 1.0) # retração e guarda
+	var rec := smoothstep(0.0, 1.0, u)
+	# peso e quadril: atrás no recolhimento, o quadril dispara antes do braço, volta ao centro na guarda
+	var quadril := 0.0
+	var tronco := 0.0
+	var peso := 0.0          # + = perna de trás, - = perna da frente (m, no visual)
+	var agacha := 0.0
+	var cotovelo := 0.0      # 0 = recolhido nas costelas, 1 = estendido (levemente flexionado)
+	var volta := 0.0         # 0 = linha do golpe, 1 = diagonal da guarda
+	if t < P.q_preparo:
+		quadril = -16.0 * rec
+		tronco = -14.0 * rec
+		peso = 0.07 * rec
+		agacha = 0.1 * rec
+		volta = 1.0 - smoothstep(0.0, 0.8, u)
+	elif t < P.q_preparo + P.q_ativo:
+		var q := smoothstep(0.0, 0.45, s)          # o quadril lidera
+		var o := smoothstep(0.1, 0.65, s)          # o ombro e o cotovelo vêm logo atrás
+		quadril = lerpf(-16.0, 14.0, q)
+		tronco = lerpf(-14.0, 12.0, o)
+		peso = lerpf(0.07, -0.11, smoothstep(0.0, 0.6, s))
+		agacha = 0.1 + 0.04 * smoothstep(0.3, 1.0, s)    # o joelho da frente absorve o avanço
+		cotovelo = smoothstep(0.05, 0.6, s)
+	else:
+		var b := smoothstep(0.0, 0.6, r)           # recolhe junto com a retração da haste
+		var g := smoothstep(0.3, 1.0, r)           # corpo e arma chegam juntos à guarda
+		quadril = lerpf(14.0, 0.0, g)
+		tronco = lerpf(12.0, 0.0, g)
+		peso = lerpf(-0.11, 0.0, smoothstep(0.15, 0.9, r))
+		agacha = lerpf(0.14, 0.04, g)
+		cotovelo = 1.0 - b
+		volta = g
+	_rot("Hips", Vector3.UP, quadril)
+	_rot("Spine", Vector3.UP, tronco * 0.55)
+	_rot("Spine1", Vector3.UP, tronco * 0.3)
+	_rot("Spine2", Vector3.UP, tronco * 0.15)
+	_rot("Spine", Vector3.RIGHT, 8.0 + 8.0 * agacha / 0.14)
+	_rot("Head", Vector3.UP, -(quadril + tronco))            # o olhar fica na mira
+	_rot("Head", Vector3.RIGHT, -6.0 - 6.0 * agacha / 0.14)
+	_postura = {"agacha": agacha, "abre": 0.05 + 0.03 * absf(peso) / 0.11, "avanco": 0.3}
+	modelo.position.z = peso
+	# linha do golpe no Corpo (a mira do combate, descontado o giro visual do Corpo)
+	var mira: Vector3 = l.dados.get("dir", l.frente())
+	var dc := (corpo.global_basis.inverse() * mira)
+	dc.y = 0.0
+	dc = dc.normalized()
+	var lado := dc.cross(Vector3.UP).normalized()              # direita do golpe
+	var origem := corpo.global_transform.affine_inverse() * l.global_position
+	origem.y = 0.0
+	# mão direita: nas costelas (recolhida) → à frente do peito, com o cotovelo quase reto; o ombro acompanha
+	var y0 := P.altura_golpe - 0.1 - agacha
+	var costelas := origem + lado * 0.15 + Vector3.UP * (y0 - 0.06) + dc * 0.02
+	var estendida := origem + lado * 0.06 + Vector3.UP * (y0 + 0.02) + dc * 0.46
+	var pega := costelas.lerp(estendida, cotovelo) + dc * (-peso * 0.6)
+	var dir := (dc + Vector3.UP * 0.02).normalized()
+	# entrada e saída: a esquerda traz a haste da diagonal da guarda para a linha (e de volta)
+	if volta > 0.0:
+		pega = pega.lerp(EXT_GUARDA_PEGA + Vector3(0, -agacha, 0), volta)
+		dir = dir.slerp(EXT_GUARDA_DIR.normalized(), volta).normalized()
 	var ponta := SaruCombate.ponta_ext(l)
-	var recuo := 0.1 * (1.0 - smoothstep(P.q_preparo * 0.5, P.q_preparo, t)) * firme
-	var pega := Vector3(0.1, P.altura_golpe - 0.08, -0.16 + recuo)
-	_bastao(pega, Vector3(0, 0.0, -1.0), maxf(0.3, ponta - absf(pega.z)), 0.55)
+	# acertou: a ponta para na superfície do alvo (onde nasce o efeito de impacto) e retrai dali
+	var o := l.oponente
+	if o != null and (l.dados.get("atingidos", {}) as Dictionary).has(o.indice):
+		var contato := (o.global_position - l.global_position).dot(mira) - o.kit.raio
+		ponta = minf(ponta, maxf(contato, P.comprimento_bastao * 0.5))
+	var ao_longo := (pega - origem).dot(dc)
+	var frente := maxf(0.3, (ponta - ao_longo) / maxf(dir.dot(dc), 0.3))
+	if volta > 0.0:
+		frente = lerpf(frente, 1.25, volta)
+	_bastao(pega, dir, frente, lerpf(0.55, 0.75, volta))
+	return [0.0, lerpf(EXT_ZESQ, 0.2, cotovelo)]      # braços estendidos: a esquerda chega mais perto
 
 
 ## Defesa Giratória (Saru_Defense_Start/Loop/End). O bastão gira como hélice no plano frontal, com o centro à
