@@ -492,7 +492,10 @@ func animar(dt: float) -> void:
 	corpo.rotation = Vector3.ZERO
 	modelo.position.y = 0.0
 	modelo.position.z = 0.0
+	modelo.position.x = 0.0
 	_s_dedos_esq = {}
+	_pe_extra = {}
+	_s_esq_k = 0.0 if l.acao != SaruCombate.SALTO else _s_esq_k
 	var alvo_morte := 1.0 if l.morto else 0.0
 	_t_morte = move_toward(_t_morte, alvo_morte, dt * 2.5)
 	_medir_movimento(dt)
@@ -508,7 +511,9 @@ func animar(dt: float) -> void:
 	_disco.visible = false
 	# camada superior (coluna, cabeça, ombros, braços, bastão) — ou o corpo inteiro no salto e na ultimate
 	match l.acao:
-		SaruCombate.COMBO: esq_livre = _pose_ataque(l)
+		SaruCombate.COMBO:
+			esq_livre = _pose_ataque(l)
+			pega_z = [0.0, _combo_zesq]
 		SaruCombate.EXT: _pose_extensao(l)
 		SaruCombate.DEFESA: pega_z = _pose_defesa(l, dt)
 		SaruCombate.SALTO:
@@ -519,6 +524,7 @@ func animar(dt: float) -> void:
 	# camada inferior (quadril, pernas, pés): passadas na velocidade real, também durante golpes e defesa
 	if not corpo_inteiro:
 		_camada_inferior(dt)
+		_ajustar_pes_golpe()
 	if l.atordoado_t > 0.0 and not l.morto:
 		_rot("Head", Vector3.FORWARD, sin(tempo * 9.0) * 14.0)
 		_rot("Spine1", Vector3.RIGHT, 12.0)
@@ -533,13 +539,14 @@ func animar(dt: float) -> void:
 		_pernas_ik()
 	# IK das mãos depois de combinar as camadas: pegada firme, cotovelos livres para dobrar
 	_maos_no_bastao(pega_z[0], pega_z[1], esq_livre)
-	if l.acao == SaruCombate.SALTO and _s_esq_k > 0.0:
+	if l.acao in [SaruCombate.SALTO, SaruCombate.COMBO] and _s_esq_k > 0.0:
 		# troca de pegada: os dedos abrem primeiro e só então a mão sai da haste; o braço abre para equilibrar.
 		# Na volta a mão chega aberta à haste e os dedos fecham de novo em volta dela.
-		var aberta := Vector3(-0.42, 1.0 + modelo.position.y, -0.24)
+		var aberta := Vector3(-0.42, 1.0 + modelo.position.y, -0.24) if l.acao == SaruCombate.SALTO \
+			else Vector3(-0.55, 0.98 + modelo.position.y, 0.06)
 		_mao_soltando("Left", _no_bastao(pega_z[1]), aberta, Vector3(-0.6, 0.3, 0.4), smoothstep(0.15, 1.0, _s_esq_k))
 		_dedos_cada("Left", _s_dedos_esq)
-	elif l.acao == SaruCombate.SALTO and not _s_dedos_esq.is_empty():
+	elif l.acao in [SaruCombate.SALTO, SaruCombate.COMBO] and not _s_dedos_esq.is_empty():
 		_dedos_cada("Left", _s_dedos_esq)
 	_aplicar_transicao(dt, pega_z, esq_livre)
 	_atualizar_rastro(l)
@@ -649,6 +656,29 @@ func _camada_inferior(dt: float) -> void:
 	_rot("Spine", Vector3.UP, giro * 0.85)
 
 
+## Pés pedidos pelo golpe (depois da locomoção): troca de apoio do 2º golpe e giro do 3º. Em repouso o pé de
+## apoio fica firme; andando, as passadas mandam (o ajuste some com a velocidade).
+func _ajustar_pes_golpe() -> void:
+	var l := lutador
+	if l.acao != SaruCombate.COMBO:
+		return
+	var parado := 1.0 - _mov_k
+	for lado in _pe_extra:
+		if _alvos_pe.has(lado):
+			_alvos_pe[lado][0] = (_alvos_pe[lado][0] as Vector3) + (_pe_extra[lado] as Vector3) * parado
+	if int(l.dados.get("etapa", 0)) == 3:
+		# o corpo gira no visual: os pés ficam no chão onde estavam (giro desfeito), o direito recolhe
+		var psi := corpo.rotation.y - _guarda_off
+		var desfaz := Basis(Vector3.UP, -psi)
+		for lado in ["Left", "Right"]:
+			var p: Vector3 = desfaz * (_alvos_pe[lado][0] as Vector3)
+			_alvos_pe[lado][0] = (_alvos_pe[lado][0] as Vector3).lerp(p, parado)
+		var rec := float(_ultimo_recolhe)
+		var dobrado := Vector3(0.02, 0.24, 0.06)
+		_alvos_pe["Right"][0] = (_alvos_pe["Right"][0] as Vector3).lerp(dobrado, rec)
+		_alvos_pe["Right"][1] = lerpf(float(_alvos_pe["Right"][1]), -20.0, rec)
+
+
 func _pernas_ik() -> void:
 	for lado in ["Left", "Right"]:
 		var alvo: Array = _alvos_pe[lado]
@@ -713,6 +743,13 @@ func _por_guarda() -> void:
 
 func _inicio_transicao() -> void:
 	var l := lutador
+	var etapa := int(l.dados.get("etapa", 0)) if l.acao == SaruCombate.COMBO else 0
+	if l.acao == _acao_pose and etapa != _etapa_pose and l.acao == SaruCombate.COMBO and not _ult_pose.is_empty():
+		# uma etapa emenda na outra: cada golpe termina perto de onde o próximo começa; mistura curta
+		_snap = _ult_pose
+		_cf_t = 0.0
+		_cf_dur = 0.06
+	_etapa_pose = etapa
 	if l.acao == _acao_pose:
 		return
 	if not _ult_pose.is_empty():
@@ -768,51 +805,194 @@ func _pernas(k: float, s: float) -> void:
 	_rot("RightFoot", Vector3.RIGHT, -6.0)
 
 
-## Saru_Attack_01/02/03: o bastão segue exatamente o ângulo da varredura da hitbox (SaruCombate.angulo_varredura).
+## Combo do Bastão (Saru_Attack_01/02/03). O ângulo horizontal do bastão na fase ativa é exatamente o da área de
+## acerto (SaruCombate.angulo_varredura), descontado o giro visual do corpo; tempos, alcance e dano são do
+## combate. Cada golpe termina na pose em que o próximo começa (o embalo de um prepara o outro).
+##   1: varredura horizontal com as duas mãos (direita → esquerda), peso de trás para a frente;
+##   2: diagonal ascendente com as duas mãos (baixo-esquerda → alto-direita), troca de apoio e sobe;
+##   3: pirueta baixa de 360° sobre o pé esquerdo, bastão só na mão direita, braço esquerdo abre.
+## Devolve true quando a mão esquerda está fora da haste.
 func _pose_ataque(l: Lutador) -> bool:
 	var P := SaruCombate.par(l)
 	var etapa := int(l.dados.get("etapa", 1))
 	var tt := SaruCombate.tempos_etapa(l)
 	var t0: float = tt[0]
 	var t1: float = tt[1]
-	var t2: float = tt[2]
 	var t := l.acao_t
-	var a_ini := SaruCombate.angulo_varredura(l, etapa, 0.0)
-	var a_fim := SaruCombate.angulo_varredura(l, etapa, 1.0)
-	var ang: float
-	var ext := 0.0                # 0 = bastão normal, 1 = ponta no alcance da etapa
-	if t < t0:
-		var k := smoothstep(0.0, 1.0, t / maxf(t0, 0.01))
-		ang = lerpf(0.0, a_ini * (1.12 if etapa == 3 else 1.05), k)      # antecipação (mais clara no 3º)
-	elif t < t0 + t1:
-		var s := (t - t0) / maxf(t1, 0.01)
-		ang = SaruCombate.angulo_varredura(l, etapa, s)
-		ext = 1.0
-	else:
-		var r := clampf((t - t0 - t1) / maxf(t2 - t0 - t1, 0.01), 0.0, 1.0)
-		ang = lerpf(a_fim, a_fim * 0.6, r)
-		ext = 1.0 - smoothstep(0.0, 0.5, r)
-	var rad := deg_to_rad(ang)
-	var giro := ang * (0.55 if etapa < 3 else 0.7)
-	_rot("Spine", Vector3.UP, -giro * 0.45)
-	_rot("Spine1", Vector3.UP, -giro * 0.35)
-	_rot("Spine2", Vector3.UP, -giro * 0.2)
-	_rot("Spine", Vector3.RIGHT, 14.0)
-	_rot("Head", Vector3.UP, giro * 0.6)
-	# pernas: base mais aberta e baixa no golpe (a camada inferior continua andando a 45%)
-	_postura = {"agacha": 0.03 + 0.03 * ext, "abre": 0.05 + 0.04 * ext, "avanco": 0.12 * ext + (0.06 if etapa == 3 else 0.0)}
-	var dir := Vector3(sin(rad), 0.0, -cos(rad))
-	var altura := 0.98
-	if etapa == 2:
-		# diagonal: começa baixo à esquerda e sobe para a direita
-		var s2 := clampf((t - t0) / maxf(t1, 0.01), 0.0, 1.0)
-		dir.y = lerpf(-0.28, 0.3, s2)
-		altura = lerpf(0.86, 1.08, s2)
-	var pega := Vector3(0.0, altura, 0.0) + Vector3(dir.x, 0, dir.z).normalized() * 0.3
+	var u := clampf(t / maxf(t0, 0.01), 0.0, 1.0)                    # preparo
+	var s := clampf((t - t0) / maxf(t1, 0.01), 0.0, 1.0)             # ativo
+	var r := clampf((t - t0 - t1) / maxf(tt[2] - t0 - t1, 0.01), 0.0, 1.0)   # recuperação
+	var fase := 0 if t < t0 else (1 if t < t0 + t1 else 2)
+	var c := {}
+	match etapa:
+		1: c = _golpe_varredura(l, P, fase, u, s, r)
+		2: c = _golpe_diagonal(l, P, fase, u, s, r)
+		_: c = _golpe_pirueta(l, P, fase, u, s, r)
+	# torção: o quadril conduz, coluna e peito vêm atrás; a cabeça compensa para seguir olhando o rival
+	_rot("Hips", Vector3.UP, c["quadril"])
+	_rot("Spine", Vector3.UP, c["tronco"] * 0.55)
+	_rot("Spine1", Vector3.UP, c["tronco"] * 0.3)
+	_rot("Spine2", Vector3.UP, c["tronco"] * 0.15)
+	_rot("Spine", Vector3.RIGHT, c["inclina"])
+	_rot("Head", Vector3.UP, -(c["quadril"] + c["tronco"]) * c.get("olhar", 0.85))
+	_rot("Head", Vector3.RIGHT, -c["inclina"] * 0.6)
+	_postura = {"agacha": c["agacha"], "abre": c.get("abre", 0.07), "avanco": c.get("avanco", 0.1)}
+	modelo.position.x = c.get("peso_x", 0.0)
+	modelo.position.z = c.get("peso_z", 0.0)
+	# bastão: ângulo horizontal no espaço do Corpo = ângulo no mundo + giro visual do Corpo (guarda/pirueta)
+	var beta := deg_to_rad(float(c["ang"]) + rad_to_deg(corpo.rotation.y))
+	var dir := Vector3(sin(beta), float(c["dir_y"]), -cos(beta)).normalized()
+	var horiz := Vector3(dir.x, 0.0, dir.z).normalized()
+	var pega: Vector3 = c["pega"] if c.has("pega") else Vector3(0.0, float(c["altura"]), 0.0) + horiz * float(c.get("braco", 0.3))
 	var alcance: float = P.combo_alcance[etapa - 1]
-	var frente := lerpf(1.25, alcance - 0.3, ext)
-	_bastao(pega, dir, frente, lerpf(0.75, 0.3, ext))
-	return etapa == 3 and ext > 0.0 and absf(ang) > 70.0     # giro amplo: só a mão direita
+	var frente := lerpf(1.25, alcance - float(c.get("folga_ponta", 0.3)), float(c["ext"]))
+	if c.has("guarda_k") and float(c["guarda_k"]) > 0.0:
+		# volta à guarda pelo mesmo arco: pega e direção da guarda (no peito)
+		var g := float(c["guarda_k"])
+		pega = pega.lerp(Vector3(0.1, 0.86 + modelo.position.y + 0.08, -0.32), g)
+		dir = dir.slerp(Vector3(-0.92, 0.25, -0.3).normalized(), g)
+		frente = lerpf(frente, 1.25, g)
+	_bastao(pega, dir, frente, lerpf(0.75, 0.3, float(c["ext"])))
+	_combo_zesq = c.get("z_esq", 0.26)
+	_s_esq_k = c.get("solta", 0.0)
+	_s_dedos_esq = c.get("dedos_esq", {})
+	_pe_extra = c.get("pes", {})
+	_ultimo_recolhe = c.get("recolhe", 0.0)
+	return _s_esq_k > 0.0
+
+
+## 1. Varredura horizontal: joelhos flexionados e peso na perna de trás (cotovelo esquerdo junto às costelas);
+## o quadril gira primeiro, o tronco acompanha e o peso passa ao pé da frente quando a ponta cruza o centro;
+## termina com a haste baixa à esquerda (início do 2º golpe).
+func _golpe_varredura(l: Lutador, P: ParametrosSaru, fase: int, u: float, s: float, r: float) -> Dictionary:
+	var a_ini := SaruCombate.angulo_varredura(l, 1, 0.0)
+	var a_fim := SaruCombate.angulo_varredura(l, 1, 1.0)
+	var c := {}
+	if fase == 0:
+		var k := smoothstep(0.0, 1.0, u)
+		c = {"ang": lerpf(-72.0, a_ini * 1.15, k), "dir_y": lerpf(0.25, 0.02, k), "altura": lerpf(0.98, 0.9, k),
+			"braco": lerpf(0.3, 0.2, k), "ext": 0.0, "quadril": -22.0 * k, "tronco": -26.0 * k, "inclina": 8.0 + 6.0 * k,
+			"agacha": lerpf(0.08, 0.13, k), "peso_z": 0.05 * k, "peso_x": 0.025 * k, "z_esq": lerpf(0.26, 0.16, k), "avanco": 0.12}
+	elif fase == 1:
+		var hs := smoothstep(0.0, 0.55, s)               # quadril adiantado
+		var ts := smoothstep(0.1, 1.0, s)                # tronco atrás
+		var ps := smoothstep(0.3, 0.7, s)                # peso: de trás para a frente quando a ponta passa
+		c = {"ang": SaruCombate.angulo_varredura(l, 1, s), "dir_y": 0.02 - 0.08 * s, "altura": 0.9, "braco": lerpf(0.2, 0.36, smoothstep(0.0, 0.5, s)),
+			"ext": smoothstep(0.0, 0.3, s), "quadril": lerpf(-22.0, 26.0, hs), "tronco": lerpf(-26.0, 20.0, ts), "inclina": 14.0,
+			"agacha": 0.13, "peso_z": lerpf(0.05, -0.07, ps), "peso_x": lerpf(0.025, -0.03, ps), "z_esq": lerpf(0.16, 0.24, s), "avanco": 0.12 + 0.04 * ps}
+	else:
+		var k := smoothstep(0.0, 1.0, r)
+		c = {"ang": lerpf(a_fim, -68.0, k), "dir_y": lerpf(-0.06, -0.36, k), "altura": lerpf(0.9, 0.8, k), "braco": 0.36,
+			"ext": 1.0 - smoothstep(0.0, 0.5, r), "quadril": 26.0, "tronco": 20.0, "inclina": 14.0 + 4.0 * k,
+			"agacha": 0.13, "peso_z": -0.07, "peso_x": -0.03, "z_esq": 0.24, "avanco": 0.16}
+	return c
+
+
+## 2. Diagonal ascendente: da pose baixa da varredura, troca de apoio (pé esquerdo recua num passo curto, o
+## direito avança) e sobe conduzindo o bastão de baixo-esquerda para alto-direita; a cabeça reencontra o rival
+## antes do tronco; a recuperação traz o pé esquerdo para baixo do quadril (pivô do 3º golpe).
+func _golpe_diagonal(l: Lutador, P: ParametrosSaru, fase: int, u: float, s: float, r: float) -> Dictionary:
+	var a_ini := SaruCombate.angulo_varredura(l, 2, 0.0)
+	var a_fim := SaruCombate.angulo_varredura(l, 2, 1.0)
+	var c := {}
+	var passo := 0.0       # pé esquerdo para trás (troca de apoio)
+	var ergue := 0.0
+	if fase == 0:
+		var k := smoothstep(0.0, 1.0, u)
+		passo = smoothstep(0.0, 0.8, u)
+		ergue = sin(PI * clampf(u / 0.8, 0.0, 1.0))
+		c = {"ang": lerpf(-68.0, a_ini * 1.06, k), "dir_y": lerpf(-0.36, -0.42, k), "altura": lerpf(0.8, 0.78, k), "braco": 0.34,
+			"ext": 0.0, "quadril": lerpf(26.0, 32.0, k), "tronco": lerpf(20.0, 24.0, k), "inclina": lerpf(18.0, 20.0, k),
+			"agacha": lerpf(0.13, 0.15, k), "peso_z": lerpf(-0.07, -0.02, k), "peso_x": lerpf(-0.03, 0.02, k), "z_esq": 0.24, "avanco": lerpf(0.16, 0.04, k)}
+	elif fase == 1:
+		var e := s * s * (3.0 - 2.0 * s)
+		var hs := smoothstep(0.0, 0.55, s)
+		var ts := smoothstep(0.1, 1.0, s)
+		passo = 1.0
+		c = {"ang": SaruCombate.angulo_varredura(l, 2, s), "dir_y": lerpf(-0.42, 0.45, e), "altura": lerpf(0.78, 1.16, e),
+			"braco": lerpf(0.34, 0.3, e), "ext": smoothstep(0.0, 0.3, s), "quadril": lerpf(32.0, -22.0, hs), "tronco": lerpf(24.0, -22.0, ts),
+			"inclina": lerpf(20.0, -6.0, e), "agacha": lerpf(0.15, -0.01, e), "peso_z": -0.02, "peso_x": 0.02,
+			"z_esq": lerpf(0.24, 0.27, e), "avanco": 0.04, "olhar": lerpf(0.6, 1.0, smoothstep(0.0, 0.5, s))}
+	else:
+		var k := smoothstep(0.0, 1.0, r)
+		passo = 1.0 - smoothstep(0.2, 0.9, r)              # o pé esquerdo volta para baixo do quadril (pivô)
+		ergue = 0.6 * sin(PI * smoothstep(0.2, 0.9, r))
+		c = {"ang": lerpf(a_fim, 70.0, k), "dir_y": lerpf(0.45, 0.3, k), "altura": lerpf(1.16, 1.08, k), "braco": 0.3,
+			"ext": 1.0 - smoothstep(0.0, 0.5, r), "quadril": lerpf(-22.0, -18.0, k), "tronco": lerpf(-22.0, -18.0, k), "inclina": lerpf(-6.0, 4.0, k),
+			"agacha": lerpf(-0.01, 0.06, k), "peso_z": -0.02, "peso_x": lerpf(0.02, -0.05, k), "z_esq": lerpf(0.27, 0.2, k), "avanco": 0.04}
+	c["pes"] = {"Left": Vector3(0.02, 0.07 * ergue, 0.24 * passo), "Right": Vector3(0.0, 0.0, -0.1 * passo)}
+	return c
+
+
+## 3. Pirueta baixa (assinatura): o quadril desce sobre o pé esquerdo e os dedos da mão esquerda abrem antes do
+## giro; o corpo gira 360° no visual com o bastão estendido à direita só na mão direita, de modo que a ponta
+## passe pela área de acerto no ângulo exato; o cotovelo direito começa recolhido e abre com a extensão; o braço
+## esquerdo abre para equilibrar e a perna direita recolhe; na recuperação o pé direito firma, os joelhos
+## absorvem, o bastão volta à guarda e só então a mão esquerda retoma a haste.
+const PIRUETA_LADO := 75.0           # ângulo do bastão em relação ao corpo durante o giro (à direita)
+
+func _golpe_pirueta(l: Lutador, P: ParametrosSaru, fase: int, u: float, s: float, r: float) -> Dictionary:
+	var a_ini := SaruCombate.angulo_varredura(l, 3, 0.0)
+	var a_fim := SaruCombate.angulo_varredura(l, 3, 1.0)
+	var c := {}
+	var psi := 0.0          # giro visual do Corpo (graus, + = para a esquerda)
+	var ang := 0.0
+	var solta := 0.0
+	var dedos := {}
+	var recolhe := 0.0      # perna direita recolhida
+	var ordem := ["Index", "Middle", "Ring", "Pinky", "Thumb"]
+	if fase == 0:
+		var k := smoothstep(0.0, 1.0, u)
+		psi = (PIRUETA_LADO - a_ini) * k                  # vira um pouco para a direita (carga do giro)
+		ang = lerpf(70.0, a_ini, k)
+		for i in 5:
+			dedos[ordem[i]] = lerpf(1.0, -1.0, smoothstep(0.04 * i, 0.3 + 0.04 * i, u))
+		solta = smoothstep(0.0, 0.4, u)
+		recolhe = smoothstep(0.7, 1.0, u) * 0.5
+		c = {"dir_y": lerpf(0.3, -0.05, k), "ext": 0.0, "quadril": lerpf(-18.0, -10.0, k), "tronco": lerpf(-18.0, -6.0, k),
+			"inclina": lerpf(4.0, 16.0, k), "agacha": lerpf(0.06, 0.17, k), "peso_x": lerpf(-0.05, -0.07, k), "peso_z": 0.0,
+			"cotovelo": lerpf(0.7, 0.0, k)}
+	elif fase == 1:
+		ang = SaruCombate.angulo_varredura(l, 3, s)
+		psi = PIRUETA_LADO - ang
+		solta = 1.0
+		for f in ordem:
+			dedos[f] = -1.0
+		recolhe = 1.0
+		var e := smoothstep(0.0, 0.45, s)
+		c = {"dir_y": -0.06, "ext": e, "quadril": 24.0 * sin(PI * s) - 10.0 * (1.0 - s), "tronco": -14.0 * sin(PI * s),
+			"inclina": 16.0, "agacha": 0.17, "peso_x": -0.07, "peso_z": 0.0, "cotovelo": e}
+	else:
+		var k := smoothstep(0.0, 0.6, r)
+		ang = a_fim - 175.0 * k                            # completa os 360° (ψ de 185° a 360°)
+		psi = PIRUETA_LADO - a_fim + 175.0 * k
+		recolhe = 1.0 - smoothstep(0.25, 0.5, r)          # o pé direito firma
+		var absorve := smoothstep(0.3, 0.55, r) * (1.0 - smoothstep(0.55, 1.0, r))
+		solta = 1.0 - smoothstep(0.55, 0.82, r)           # a mão esquerda volta à haste depois da varredura
+		for i in 5:
+			var c0 := 0.74 + 0.045 * i
+			dedos[ordem[i]] = lerpf(-1.0, 1.0, smoothstep(c0, c0 + 0.12, r)) if r > 0.55 else lerpf(-1.0, -0.3, smoothstep(0.0, 0.5, r))
+		c = {"dir_y": lerpf(-0.06, -0.15, k), "ext": 1.0 - smoothstep(0.0, 0.45, r), "quadril": lerpf(0.0, 0.0, k),
+			"tronco": 0.0, "inclina": lerpf(16.0, 8.0, r), "agacha": lerpf(0.17, 0.08, smoothstep(0.55, 1.0, r)) + 0.06 * absorve,
+			"peso_x": lerpf(-0.07, 0.0, smoothstep(0.4, 1.0, r)), "peso_z": 0.0, "cotovelo": 1.0 - smoothstep(0.3, 0.7, r),
+			"guarda_k": smoothstep(0.45, 0.9, r)}
+	# giro visual do Corpo e pés: o de apoio (esquerdo) fica onde estava no chão; o direito recolhe e volta
+	var psi_r := deg_to_rad(psi)
+	corpo.rotation.y += psi_r
+	c["ang"] = ang
+	c["solta"] = solta
+	c["dedos_esq"] = dedos
+	c["giro_pes"] = psi_r
+	c["recolhe"] = recolhe
+	c["olhar"] = 0.4
+	# mão direita sozinha: cotovelo recolhido junto ao peito → braço estendido na linha do bastão
+	var beta := deg_to_rad(ang + rad_to_deg(corpo.rotation.y))
+	var horiz := Vector3(sin(beta), 0.0, -cos(beta))
+	var ombro := Vector3(0.2, 1.08 + modelo.position.y - float(c["agacha"]), -0.02)
+	c["pega"] = ombro.lerp(Vector3(0.16, 0.86 - float(c["agacha"]), -0.12), 1.0 - float(c["cotovelo"])) + horiz * lerpf(0.12, 0.3, float(c["cotovelo"]))
+	c["folga_ponta"] = 0.55
+	c["z_esq"] = 0.2
+	return c
 
 
 ## Saru_Staff_Extend / Saru_Staff_Retract: o bastão sai na linha da mira com a ponta em SaruCombate.ponta_ext.
@@ -862,7 +1042,11 @@ const S_ABRE := Vector2(0.74, 1.0)    # abre a pose para o pouso
 const S_GIRO_INCL := 30.0       # inclinação lateral do giro (graus)
 
 var _s_zesq := 0.3
-var _s_dedos_esq := {}           # fechamento por dedo da mão esquerda na troca de pegada (vazio = uniforme)
+var _s_dedos_esq := {}
+var _combo_zesq := 0.26
+var _pe_extra := {}               # deslocamento dos pés (Corpo) pedido pela pose do golpe, depois da locomoção
+var _etapa_pose := 0
+var _ultimo_recolhe := 0.0           # fechamento por dedo da mão esquerda na troca de pegada (vazio = uniforme)
 var _s_esq_k := 0.0             # 0 = mão esquerda no bastão, 1 = braço aberto para equilibrar
 
 
