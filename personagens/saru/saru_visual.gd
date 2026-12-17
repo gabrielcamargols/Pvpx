@@ -387,7 +387,7 @@ func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> B
 	var fa: int = _ossos[lado + "ForeArm"]
 	var rel := corpo.global_transform.affine_inverse() * esq.global_transform
 	var P := rel.affine_inverse() * ponto
-	var D := (rel.affine_inverse().basis * _bd).normalized()
+	var D := (rel.affine_inverse().basis * (_dir_virtual.get(lado, _bd) as Vector3)).normalized()
 	var base := Basis()
 	for passo in 2:
 		var gf := esq.get_bone_global_pose(fa)
@@ -494,6 +494,7 @@ func animar(dt: float) -> void:
 	modelo.position.z = 0.0
 	modelo.position.x = 0.0
 	_s_dedos_esq = {}
+	_dir_virtual = {}
 	_pe_extra = {}
 	_s_esq_k = 0.0 if l.acao != SaruCombate.SALTO else _s_esq_k
 	var alvo_morte := 1.0 if l.morto else 0.0
@@ -515,7 +516,9 @@ func animar(dt: float) -> void:
 			esq_livre = _pose_ataque(l)
 			pega_z = [0.0, _combo_zesq]
 		SaruCombate.EXT: _pose_extensao(l)
-		SaruCombate.DEFESA: pega_z = _pose_defesa(l, dt)
+		SaruCombate.DEFESA:
+			pega_z = _pose_defesa(l, dt)
+			esq_livre = _s_esq_k > 0.0
 		SaruCombate.SALTO:
 			pega_z = _pose_salto(l)
 			esq_livre = _s_esq_k > 0.0
@@ -539,14 +542,15 @@ func animar(dt: float) -> void:
 		_pernas_ik()
 	# IK das mãos depois de combinar as camadas: pegada firme, cotovelos livres para dobrar
 	_maos_no_bastao(pega_z[0], pega_z[1], esq_livre)
-	if l.acao in [SaruCombate.SALTO, SaruCombate.COMBO] and _s_esq_k > 0.0:
+	if l.acao in [SaruCombate.SALTO, SaruCombate.COMBO, SaruCombate.DEFESA] and _s_esq_k > 0.0:
 		# troca de pegada: os dedos abrem primeiro e só então a mão sai da haste; o braço abre para equilibrar.
 		# Na volta a mão chega aberta à haste e os dedos fecham de novo em volta dela.
 		var aberta := Vector3(-0.42, 1.0 + modelo.position.y, -0.24) if l.acao == SaruCombate.SALTO \
-			else Vector3(-0.55, 0.98 + modelo.position.y, 0.06)
+			else (Vector3(-0.58, 1.02 + modelo.position.y, -0.08) if l.acao == SaruCombate.DEFESA \
+			else Vector3(-0.55, 0.98 + modelo.position.y, 0.06))
 		_mao_soltando("Left", _no_bastao(pega_z[1]), aberta, Vector3(-0.6, 0.3, 0.4), smoothstep(0.15, 1.0, _s_esq_k))
 		_dedos_cada("Left", _s_dedos_esq)
-	elif l.acao in [SaruCombate.SALTO, SaruCombate.COMBO] and not _s_dedos_esq.is_empty():
+	elif l.acao in [SaruCombate.SALTO, SaruCombate.COMBO, SaruCombate.DEFESA] and not _s_dedos_esq.is_empty():
 		_dedos_cada("Left", _s_dedos_esq)
 	_aplicar_transicao(dt, pega_z, esq_livre)
 	_atualizar_rastro(l)
@@ -1010,24 +1014,158 @@ func _pose_extensao(l: Lutador) -> void:
 	_bastao(pega, Vector3(0, 0.0, -1.0), maxf(0.3, ponta - absf(pega.z)), 0.55)
 
 
-## Saru_Defense_Start/Loop/End: bastão girando como hélice à frente do peito, mãos no centro.
+## Defesa Giratória (Saru_Defense_Start/Loop/End). O bastão gira como hélice no plano frontal, com o centro à
+## frente do peito, alternando a empunhadura sem parar a rotação: entra com as duas mãos, a esquerda solta e a
+## direita conduz uma volta sozinha (o braço esquerdo abre para equilibrar), a palma esquerda reencontra a haste
+## quando ela passa à frente do peito e as duas mãos conduzem a volta seguinte; no último arco desacelera e volta
+## à guarda com as duas mãos. As trocas seguem o número de voltas (DEF_JANELA), não o relógio, então a ponta
+## nunca para nem salta. As mãos não dão a volta inteira com a haste: o punho só oscila (DEF_PUNHO) e a haste
+## rola na pinça do polegar, como no giro real, sem torcer o antebraço.
+## Bloqueio confirmado (evento saru_defesa da partida): o cotovelo que conduz cede, o tronco recua, o giro
+## perde velocidade e o plano inclina; tudo volta em ~0,3 s a partir da pegada atual.
+const DEF_OMEGA := 15.0               # rad/s no giro pleno (~2,4 voltas/s)
+const DEF_GUARDA := Vector3(-0.86, 0.36, -0.38)    # direção da haste na guarda (Corpo)
+## o giro parte do ângulo da guarda no plano frontal; com ele, as trocas caem com a haste à frente do peito
+## (a ponta do lado da mão esquerda passa pela esquerda do peito quando a palma volta)
+const DEF_JANELA := Vector4(0.45, 0.6, 1.85, 2.15)   # voltas: solta começa, solta completa, retoma começa, dedos fechados
+const DEF_PERIODO := 2.0               # a alternância se repete a cada 2 voltas enquanto houver tempo
+const DEF_R := 0.055                   # cada mão a esta distância do centro da haste (duas mãos)
+const DEF_PUNHO := 32.0                # oscilação do punho (graus) enquanto a haste rola na mão
+const DEF_CENTRO := Vector3(0.0, 1.03, -0.42)
+
+var _def_theta := 0.0
+var _def_voltas := 0.0
+var _def_imp_t := 99.0                 # tempo desde o último bloqueio confirmado
+var _def_tempo_ant := -1.0
+var _def_decisao := {}
+var _def_rec := Vector3.ZERO           # recuperação: θ inicial, Δθ até a guarda, velocidade inicial normalizada
+var _dir_virtual := {}                 # direção que a mão "segura" (Corpo), quando difere da haste real
+
+
+## Chamado pelo efeito saru_defesa (bloqueio confirmado pelo jogo, no anfitrião e no convidado).
+func reagir_bloqueio() -> void:
+	_def_imp_t = 0.0
+
+
+func _def_impulso() -> float:
+	var t := _def_imp_t
+	return smoothstep(0.0, 0.035, t) * exp(-maxf(t - 0.035, 0.0) / 0.13)
+
+
+## Fração livre da mão esquerda (0 = na haste, 1 = braço aberto) pelo número de voltas `n`.
+func _def_livre(n: float) -> Dictionary:
+	var j := DEF_JANELA
+	var m := fposmod(n, DEF_PERIODO)
+	var dedos := {}
+	var ordem := ["Index", "Middle", "Ring", "Pinky", "Thumb"]
+	var livre := 0.0
+	if m >= j.x and m < j.z:
+		var u := clampf((m - j.x) / (j.y - j.x), 0.0, 1.0)
+		livre = smoothstep(0.35, 1.0, u)                  # os dedos abrem primeiro, depois a palma sai
+		for i in 5:
+			dedos[ordem[i]] = lerpf(0.85, -1.0, smoothstep(0.06 * i, 0.45 + 0.06 * i, u))
+	elif m >= j.z and m < j.w:
+		var u := (m - j.z) / (j.w - j.z)
+		livre = 1.0 - smoothstep(0.0, 0.55, u)            # a palma chega à haste antes de os dedos fecharem
+		for i in 5:
+			var c0 := 0.5 + 0.08 * i
+			dedos[ordem[i]] = lerpf(-1.0, 0.85, smoothstep(c0, minf(c0 + 0.3, 1.0), u))
+	return {"livre": livre, "dedos": dedos}
+
+
 func _pose_defesa(l: Lutador, dt: float) -> Array:
 	var P := SaruCombate.par(l)
 	var t := l.acao_t
-	var k := smoothstep(0.0, P.def_preparo, t)
+	var fim_ativo := P.def_preparo + P.def_ativo
+	var th_g := atan2(DEF_GUARDA.y, DEF_GUARDA.x)
+	if t < _def_tempo_ant or _def_tempo_ant < 0.0:
+		_def_theta = th_g
+		_def_rec = Vector3.ZERO
+		_def_voltas = 0.0
+		_def_imp_t = 99.0
+		_def_decisao = {}
+	_def_tempo_ant = t
+	_def_imp_t += dt
+	var imp := _def_impulso()
+	var entra := smoothstep(0.0, P.def_preparo, t)
+	var sai := 0.0
 	if l.fase == "recuperacao":
-		k = 1.0 - smoothstep(0.0, P.def_recuperacao, l._t_fase())
-	_giro_def += dt * lerpf(4.0, 26.0, k)
-	_rot("Spine", Vector3.RIGHT, 12.0)
-	_postura = {"agacha": 0.05 * k, "abre": 0.06 * k, "avanco": 0.1 * k}
-	var centro := Vector3(0.0, 1.03, -0.4)
-	var d := Vector3(cos(_giro_def), sin(_giro_def), 0.0).lerp(Vector3(-0.86, 0.36, -0.38), 1.0 - k)
-	_bastao(centro, d, 1.0, 1.0)
-	_disco.visible = k > 0.05
-	_disco.position = centro
-	_disco.scale = Vector3.ONE * 1.0
+		sai = smoothstep(0.0, P.def_recuperacao, l._t_fase())
+	var k := entra * (1.0 - sai)                          # quanto o giro está "montado"
+	# velocidade: acelera na entrada, perde no impacto, desacelera no último arco
+	var omega := DEF_OMEGA * (0.25 + 0.75 * entra) * (1.0 - 0.7 * imp) * lerpf(1.0, 0.15, sai)
+	if l.fase == "recuperacao":
+		# último arco: desacelera por uma curva que para exatamente no ângulo da guarda (sem tranco)
+		var T := P.def_recuperacao
+		if _def_rec == Vector3.ZERO:
+			var w0 := DEF_OMEGA * (1.0 - 0.7 * imp)
+			var delta := 1.4 + fposmod(th_g - (_def_theta + 1.4), TAU)
+			_def_rec = Vector3(_def_theta, delta, w0 * T / delta)
+		var u := clampf(l._t_fase() / T, 0.0, 1.0)
+		var v0 := _def_rec.z
+		var h := v0 * u + (3.0 - 2.0 * v0) * u * u + (v0 - 2.0) * u * u * u
+		var novo := _def_rec.x + _def_rec.y * h
+		_def_voltas += (novo - _def_theta) / TAU
+		_def_theta = novo
+	else:
+		_def_theta += omega * dt
+		_def_voltas += omega * dt / TAU
+	var n := _def_voltas
+	# alternância: cada ciclo decide ao começar a soltar se ainda dá tempo de voltar antes da recuperação
+	var resta := fim_ativo - t
+	var m := fposmod(n, DEF_PERIODO)
+	var ciclo := int(floorf(n / DEF_PERIODO))
+	if m >= DEF_JANELA.x and not _def_decisao.has(ciclo):
+		_def_decisao[ciclo] = l.fase != "recuperacao" and resta > (DEF_JANELA.w - m) * TAU / DEF_OMEGA * 1.15
+	var lv := _def_livre(n) if bool(_def_decisao.get(ciclo, false)) else {"livre": 0.0, "dedos": {}}
+	if l.fase == "recuperacao" and float(lv["livre"]) > 0.0:
+		# a defesa acabou com a mão solta (o impacto atrasou o giro): a esquerda volta durante a recuperação
+		var f := smoothstep(0.0, 0.7, sai)
+		var dd := {}
+		for dedo in (lv["dedos"] as Dictionary):
+			dd[dedo] = lerpf(float(lv["dedos"][dedo]), 0.85, smoothstep(0.5, 1.0, f))
+		lv = {"livre": float(lv["livre"]) * (1.0 - f), "dedos": dd}
+	var livre: float = lv["livre"]
+	var uma := smoothstep(0.0, 1.0, livre)                # 1 = só a direita conduz
+	# corpo: quadril baixo, joelhos flexionados; o tronco compensa o braço aberto e recua no impacto
+	_rot("Spine", Vector3.RIGHT, 12.0 * k - 11.0 * imp)
+	_rot("Spine1", Vector3.RIGHT, -5.0 * imp)
+	_rot("Spine", Vector3.FORWARD, 5.0 * uma * k)
+	_rot("Head", Vector3.RIGHT, -8.0 * k + 6.0 * imp)
+	_postura = {"agacha": 0.09 * k, "abre": 0.08 * k, "avanco": 0.1 * k}
+	# plano do giro: centro à frente do peito; na volta de uma mão o centro descreve um arco curto (o cotovelo
+	# direito acompanha); no impacto o centro recua e o plano inclina para trás
+	var th := _def_theta
+	var c := DEF_CENTRO + Vector3(0.05, -0.04, 0.12) * (1.0 - entra)
+	c += Vector3(0.07 * cos(th + 1.2), 0.05 * sin(th + 1.2), 0.0) * uma * k
+	c += Vector3(0.02, -0.05, 0.15) * imp
+	var plano := Basis(Vector3.RIGHT, deg_to_rad(-24.0 * imp))
+	var d := plano * Vector3(cos(th), sin(th), 0.0)
+	if k < 0.999:
+		# entrada e saída: a haste já está no ângulo da guarda no plano; só falta a inclinação para a frente
+		var gn := DEF_GUARDA.normalized()
+		var fora := Vector3(d.x * sqrt(1.0 - gn.z * gn.z), d.y * sqrt(1.0 - gn.z * gn.z), gn.z)
+		d = fora.normalized().slerp(d, k).normalized()
+	_bastao(c, d, 1.0, 1.0)
+	# punhos: seguram uma haste "virtual" que só oscila; a real rola na mão (mistura para a real ao sair)
+	var w := deg_to_rad(DEF_PUNHO) * sin(th * 1.0 + 0.4)
+	# base: a inclinação da haste na guarda (as mãos já seguram assim antes e depois da defesa)
+	var gn := DEF_GUARDA.normalized()
+	var vir_d := Basis(Vector3.BACK, w) * gn
+	var vir_e := Basis(Vector3.BACK, -w * 0.8) * gn
+	_dir_virtual = {"Right": d.slerp(vir_d, k).normalized(), "Left": d.slerp(vir_e, k).normalized()}
+	# mãos ao longo da haste: duas mãos a ±DEF_R do centro; uma mão = direita no centro
+	# a esquerda fica do lado da ponta (como na guarda); a direita do outro lado do centro
+	var z_dir := -DEF_R * k * (1.0 - uma)
+	var z_esq := lerpf(0.26, DEF_R, k)
+	_s_esq_k = livre
+	_s_dedos_esq = lv["dedos"]
+	_disco.visible = k > 0.05 and not Jogo.args.has("sem_efeitos")     # o borrão do giro é efeito visual
+	_disco.position = c
+	_disco.basis = plano * Basis(Vector3.RIGHT, PI * 0.5)
+	_disco.scale = Vector3.ONE
 	(_disco.material_override as StandardMaterial3D).albedo_color.a = 0.22 * k * (0.85 + 0.15 * sin(tempo * 40.0))
-	return [0.06, -0.06]
+	return [z_dir, z_esq]
 
 
 ## Salto Acrobático (Saru_Vault): a ponta do bastão firma no chão à frente, o corpo passa pelo apoio, tira o

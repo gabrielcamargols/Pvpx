@@ -650,6 +650,11 @@ func log_eventos() -> Array:
 
 
 func _tratar_evento(tipo: String, d: Dictionary) -> void:
+	if tipo == "saru_defesa":
+		# a pose reage ao bloqueio mesmo sem efeitos (o bastão cede no instante do impacto)
+		var quem := int(d.get("quem", -1))
+		if quem >= 0 and quem < lutadores.size() and lutadores[quem].visual and lutadores[quem].visual.has_method("reagir_bloqueio"):
+			lutadores[quem].visual.reagir_bloqueio()
 	if (modo == "teste" and not Jogo.args.has("visual")) or Jogo.args.has("sem_efeitos"):
 		return
 	match tipo:
