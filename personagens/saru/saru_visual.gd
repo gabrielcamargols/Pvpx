@@ -397,7 +397,7 @@ func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> B
 		var z_nat := (gf.basis * esq.get_bone_rest(h).basis).orthonormalized().z
 		var melhor := -INF
 		# no salto a mão não troca de lado na haste (segura do mesmo jeito do apoio ao pouso)
-		var lados: Array = [_pega_sinal[lado]] if lutador.acao == SaruCombate.SALTO and _pega_base_ant.has(lado) else [1.0, -1.0]
+		var lados: Array = [_pega_sinal[lado]] if lutador != null and lutador.acao == SaruCombate.SALTO and _pega_base_ant.has(lado) else [1.0, -1.0]
 		for s: float in lados:
 			var x := D * s
 			var y := f - x * f.dot(x)

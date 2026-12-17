@@ -15,6 +15,7 @@ var kits := {}
 var args := {}
 var em_rede := false
 var sou_host := false
+var online: SalaOnline = null      # sala por código (internet); null na sala por IP
 var escolhas := ["", ""]       # kit escolhido por slot (0 = host, 1 = convidado)
 var pronto_revanche := [false, false]
 
@@ -225,7 +226,46 @@ func entrar(ip: String) -> Error:
 	return OK
 
 
+## Sala online: o anfitrião recebe um código de 4 letras para passar ao amigo.
+func criar_sala_online() -> void:
+	sair()
+	online = SalaOnline.new()
+	add_child(online)
+	online.estado.connect(func(t): conexao_mudou.emit(t))
+	online.falhou.connect(func(t): sair(); conexao_mudou.emit(t); lobby_mudou.emit())
+	online.hospedar(String(args.get("codigo", "")))
+	multiplayer.multiplayer_peer = online.rtc
+	em_rede = true
+	sou_host = true
+	escolhas = ["", ""]
+
+
+func entrar_online(cod: String) -> Error:
+	cod = SalaOnline.limpar_codigo(cod)
+	if cod.length() != SalaOnline.TAM_CODIGO:
+		return ERR_INVALID_PARAMETER
+	sair()
+	online = SalaOnline.new()
+	add_child(online)
+	online.estado.connect(func(t): conexao_mudou.emit(t))
+	online.falhou.connect(func(t): sair(); conexao_mudou.emit(t); lobby_mudou.emit())
+	online.entrar(cod)
+	multiplayer.multiplayer_peer = online.rtc
+	em_rede = true
+	sou_host = false
+	escolhas = ["", ""]
+	return OK
+
+
+func codigo_sala() -> String:
+	return online.codigo if online else ""
+
+
 func sair() -> void:
+	if online:
+		online.encerrar()
+		online.queue_free()
+		online = null
 	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

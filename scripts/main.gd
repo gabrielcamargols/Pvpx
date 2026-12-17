@@ -68,6 +68,17 @@ func _ready() -> void:
 			Jogo.criar_sala()
 			Jogo.lobby_mudou.connect(_auto_host)
 			Jogo.escolher(a.get("kit", "pantera"))
+		"host_online":
+			_contexto = "sala"
+			Jogo.criar_sala_online()
+			Jogo.lobby_mudou.connect(_auto_host)
+			Jogo.escolher(a.get("kit", "pantera"))
+			_tela_sala()
+		"join_online":
+			_contexto = "sala"
+			Jogo.entrar_online(a.get("sala", ""))
+			multiplayer.connected_to_server.connect(func(): Jogo.escolher(a.get("kit", "arqueiro")))
+			_tela_sala()
 		"join":
 			_contexto = "sala"
 			Jogo.entrar(a.get("ip", "127.0.0.1"))
@@ -86,7 +97,12 @@ func _ready() -> void:
 			partida.add_child(roteiro)
 			roteiro.configurar(partida, a.get("cenario", "muro"))
 		_:
-			_tela_menu()
+			if a.has("sala"):
+				# link de convite: ?sala=CODIGO entra direto na sala do amigo
+				_tela_amigo()
+				_entrar_online_ui(a["sala"])
+			else:
+				_tela_menu()
 
 
 func _auto_host() -> void:
@@ -256,10 +272,6 @@ func _tela_menu() -> void:
 	jogar.name = "Jogar"
 	var amigo := _botao(col, "Jogar com um amigo", _tela_amigo, 330, false, 21, 54)
 	amigo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	if OS.has_feature("web"):
-		# navegador não abre conexões UDP (ENet): no site, só o treino
-		amigo.disabled = true
-		amigo.text = "Com um amigo: só no app"
 	# engrenagem no canto superior direito; tela cheia ao lado dela
 	var eng := BotaoIcone.criar("engrenagem", 70.0)
 	eng.name = "Configuracoes"
@@ -660,10 +672,32 @@ func _tela_selecao() -> void:
 
 func _tela_amigo() -> void:
 	_encerrar_partida()
+	Jogo.sair()
 	_contexto = "amigo"
 	var v := _nova_tela(true, "Jogar com um amigo")
-	_rotulo(v, "Os dois aparelhos precisam estar na mesma rede Wi-Fi.", 22)
-	_botao(v, "Criar sala", _criar_sala_ui, 460, true)
+	if SalaOnline.disponivel():
+		# pela internet: um cria a sala e passa o código; o outro digita o código
+		_rotulo(v, "Pela internet: crie uma sala e passe o código para o amigo.", 22)
+		_botao(v, "Criar sala online", _criar_sala_online_ui, 460, true)
+		var ho := HBoxContainer.new()
+		ho.add_theme_constant_override("separation", 12)
+		ho.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(ho)
+		var cod := LineEdit.new()
+		cod.placeholder_text = "Código da sala (ex.: K7PX)"
+		cod.custom_minimum_size = Vector2(380, 64)
+		cod.max_length = 8
+		cod.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cod.text = Jogo.args.get("sala", "")
+		cod.text_submitted.connect(func(t): _entrar_online_ui(t))
+		ho.add_child(cod)
+		_botao(ho, "Entrar", func(): _entrar_online_ui(cod.text), 180)
+	if OS.has_feature("web"):
+		_status = _rotulo(v, "", 20)
+		_botao(v, "Voltar", _tela_menu, 230)
+		return
+	_rotulo(v, "Na mesma rede Wi-Fi (pelo IP):", 22)
+	_botao(v, "Criar sala", _criar_sala_ui, 460, not SalaOnline.disponivel())
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -676,6 +710,31 @@ func _tela_amigo() -> void:
 	_botao(h, "Entrar", func(): _entrar_ui(ip.text), 180)
 	_status = _rotulo(v, "", 20)
 	_botao(v, "Voltar", _tela_menu, 230)
+
+
+func _criar_sala_online_ui() -> void:
+	Jogo.criar_sala_online()
+	_contexto = "sala"
+	_tela_sala()
+
+
+func _entrar_online_ui(cod: String) -> void:
+	if Jogo.entrar_online(cod) != OK:
+		if _status:
+			_status.text = "O código tem %d letras ou números." % SalaOnline.TAM_CODIGO
+		return
+	_contexto = "sala"
+	_tela_sala()
+
+
+## Link que abre o jogo já entrando na sala (o amigo só toca no link).
+func _link_convite() -> String:
+	var base := "https://gabrielcamargols.github.io/Pvpx/"
+	if OS.has_feature("web"):
+		var r = JavaScriptBridge.eval("window.location.origin + window.location.pathname", true)
+		if typeof(r) == TYPE_STRING and String(r).begins_with("http"):
+			base = r
+	return "%s?sala=%s" % [base, Jogo.codigo_sala()]
 
 
 func _criar_sala_ui() -> void:
@@ -700,7 +759,23 @@ func _tela_sala() -> void:
 	var texto_status := _status.text if _status else ""
 	var eu := Jogo.meu_slot()
 	var v := _nova_tela(true, "Sala — " + ("você é o anfitrião" if Jogo.sou_host else "você é o convidado"))
-	if Jogo.sou_host:
+	if not Jogo.em_rede:
+		# a sala caiu (código errado, sem internet...): mostra o motivo e volta
+		_status = _rotulo(v, texto_status, 22, TemaUI.AMBAR)
+		_botao(v, "Voltar", _tela_amigo, 240)
+		return
+	if Jogo.online and Jogo.sou_host:
+		var hc := HBoxContainer.new()
+		hc.alignment = BoxContainer.ALIGNMENT_CENTER
+		hc.add_theme_constant_override("separation", 16)
+		v.add_child(hc)
+		_rotulo(hc, "Código da sala: %s" % Jogo.codigo_sala(), 34, TemaUI.AMBAR)
+		_botao(hc, "Copiar convite", func():
+			DisplayServer.clipboard_set(_link_convite())
+			if _status: _status.text = "Link copiado! Mande para o amigo.", 250)
+	elif Jogo.online:
+		_rotulo(v, "Sala %s" % Jogo.codigo_sala(), 28, TemaUI.AMBAR)
+	elif Jogo.sou_host:
 		_rotulo(v, "IP desta sala: %s" % Jogo.ip_local(), 28, TemaUI.AMBAR)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
