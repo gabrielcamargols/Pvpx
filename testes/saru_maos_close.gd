@@ -58,6 +58,8 @@ func _ready() -> void:
 	info.add_theme_color_override("font_outline_color", Color.BLACK)
 	info.add_theme_constant_override("outline_size", 6)
 	cl.add_child(info)
+	if Jogo.args.has("sem_contorno"):
+		_tirar_contorno.call_deferred(s)
 	if Jogo.args.has("log"):
 		_log = FileAccess.open(Jogo.args["log"], FileAccess.WRITE)
 
@@ -170,3 +172,15 @@ func _medir_pegada(s: Lutador) -> String:
 		var pulso := (m.origin - o - d * (m.origin - o).dot(d)).length()
 		r += "%s=%.1fmm/%.1f°(pulso %.0fmm) " % [lado, dist * 1000.0, ang, pulso * 1000.0]
 	return r
+
+
+## Teste: desliga o contorno (casco invertido) do modelo do Saru, para separar defeito de contorno de defeito
+## de geometria.
+func _tirar_contorno(s: Lutador) -> void:
+	for mi in s.visual.modelo.find_children("*", "MeshInstance3D", true, false):
+		for k in (mi as MeshInstance3D).get_surface_override_material_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(k)
+			if m:
+				var d := m.duplicate() as Material
+				d.next_pass = null
+				(mi as MeshInstance3D).set_surface_override_material(k, d)

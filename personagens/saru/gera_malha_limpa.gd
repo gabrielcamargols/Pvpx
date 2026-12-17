@@ -24,8 +24,32 @@ func _initialize() -> void:
 		var arr: Array = mi.mesh.surface_get_arrays(s)
 		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		arr[Mesh.ARRAY_WEIGHTS] = LimpaPesosGolem.pesos_limpos(V.size(), arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS], mapa, hops, MAX_SALTOS)
+		arr[Mesh.ARRAY_COLOR] = fator_contorno(sk, mi.skin, V.size(), arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS])
 		novo.add_surface_from_arrays(mi.mesh.surface_get_primitive_type(s), arr)
 		novo.surface_set_material(s, mi.mesh.surface_get_material(s))
 	ResourceSaver.save(novo, "res://personagens/saru/saru_malha_limpa.res")
 	print("salvo saru_malha_limpa.res")
 	quit()
+
+
+## Cor do vértice (alfa) = fator da largura do contorno: o casco invertido de 2 cm atravessava os dedos vizinhos
+## (marcas pretas entre os dedos); nos dedos ele fica fino e na palma, médio. O resto do corpo fica igual (1).
+static func fator_contorno(sk: Skeleton3D, skin: Skin, n: int, ossos: PackedInt32Array, pesos: PackedFloat32Array) -> PackedColorArray:
+	var cores := PackedColorArray()
+	cores.resize(n)
+	var k := ossos.size() / n
+	for v in n:
+		var f := 0.0
+		for j in k:
+			var w := pesos[v * k + j]
+			if w <= 0.0:
+				continue
+			var nome := skin.get_bind_name(ossos[v * k + j])
+			var fo := 1.0
+			if nome.ends_with("Hand"):
+				fo = 0.55
+			elif nome.contains("Hand"):
+				fo = 0.22                 # falanges e polegar
+			f += w * fo
+		cores[v] = Color(1, 1, 1, clampf(f, 0.0, 1.0))
+	return cores

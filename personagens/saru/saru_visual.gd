@@ -93,6 +93,7 @@ const MAO_RELAXADA := {"Thumb": [8.0, 10.0, 10.0], "Index": [12.0, 20.0, 12.0], 
 	"Ring": [16.0, 26.0, 16.0], "Pinky": [18.0, 28.0, 18.0]}
 const MAO_ABERTA := {"Thumb": [-5.0, 0.0, 0.0], "Index": [0.0, -3.0, -3.0], "Middle": [0.0, -3.0, -3.0],
 	"Ring": [0.0, -3.0, -3.0], "Pinky": [0.0, -3.0, -3.0]}
+var _pega_base_ant := {}                          # base da mão no quadro anterior (sem estalo de pulso)
 var _pega_sinal := {"Left": 1.0, "Right": 1.0}   # lado da mão (polegar para a ponta ou para trás)
 
 
@@ -156,9 +157,31 @@ func _estilo(mi: MeshInstance3D) -> void:
 			nm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 			nm.roughness = 1.0
 			nm.metallic = 0.0
-			nm.next_pass = Estilo.material_contorno(Estilo.Contorno.NORMAL, 0.018 / S)
+			nm.next_pass = _contorno_saru()
 			_mats[m] = nm
 		mi.set_surface_override_material(s, _mats[m])
+
+
+## Contorno do Saru: o mesmo casco invertido do Estilo, com a largura multiplicada pelo alfa da cor do vértice
+## (gera_malha_limpa.gd: 1 no corpo, menos na palma e nos dedos, que ficam a poucos mm uns dos outros).
+static var _mat_contorno: ShaderMaterial
+
+static func _contorno_saru() -> ShaderMaterial:
+	if _mat_contorno == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled;
+uniform float largura = 0.025;
+uniform vec4 cor : source_color = vec4(0.09, 0.07, 0.12, 1.0);
+void vertex() { VERTEX += NORMAL * largura * COLOR.a; }
+void fragment() { ALBEDO = cor.rgb; }
+"""
+		_mat_contorno = ShaderMaterial.new()
+		_mat_contorno.shader = sh
+		_mat_contorno.set_shader_parameter("largura", 0.018 / S)
+		_mat_contorno.set_shader_parameter("cor", Estilo.COR_CONTORNO)
+	return _mat_contorno
 
 
 # ------------------------------------------------------------------ bastão telescópico
@@ -373,15 +396,30 @@ func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> B
 		# a palma "natural" para esse antebraço: a mão com a rotação de repouso em relação a ele
 		var z_nat := (gf.basis * esq.get_bone_rest(h).basis).orthonormalized().z
 		var melhor := -INF
-		for s: float in [1.0, -1.0]:
+		# no salto a mão não troca de lado na haste (segura do mesmo jeito do apoio ao pouso)
+		var lados: Array = [_pega_sinal[lado]] if lutador.acao == SaruCombate.SALTO and _pega_base_ant.has(lado) else [1.0, -1.0]
+		for s: float in lados:
 			var x := D * s
 			var y := f - x * f.dot(x)
 			if y.length() < 1e-3:
 				y = gh.basis.orthonormalized().y
 			y = y.normalized()
+			# o giro da mão em volta da haste parte do quadro anterior e só se aproxima aos poucos do que o
+			# antebraço pede (20% por quadro): a mão nunca pula de um lado para o outro (sem estalo de pulso)
+			if _pega_base_ant.has(lado):
+				var y_ant: Vector3 = Basis(_pega_base_ant[lado] as Quaternion).y
+				y_ant = y_ant - x * y_ant.dot(x)
+				if y_ant.length() > 1e-3:
+					y_ant = y_ant.normalized()
+					var paralelo := smoothstep(0.75, 0.97, absf(f.dot(x)))     # antebraço quase na linha da haste
+					y = y_ant.slerp(y, 0.2 * (1.0 - paralelo)).normalized()
 			var b := Basis(x, y, x.cross(y))
-			# continua no mesmo lado se o outro não for claramente melhor (sem trocar a mão a cada quadro)
+			# continuidade: o lado que fica mais perto da mão do quadro anterior vale muito mais que a torção
+			# ideal; sem isso, com o bastão girando rápido os dois lados empatam e a mão vira 180° (estalo)
 			var nota := b.z.dot(z_nat) + (0.35 if s == _pega_sinal[lado] else 0.0)
+			if _pega_base_ant.has(lado):
+				var ant: Quaternion = _pega_base_ant[lado]
+				nota += 2.0 * (1.0 - ant.angle_to(b.get_rotation_quaternion()) / PI)
 			if nota > melhor:
 				melhor = nota
 				base = b
@@ -394,6 +432,7 @@ func _empunhar(lado: String, ponto: Vector3, polo: Vector3, mistura := 1.0) -> B
 		if mistura < 1.0:
 			pulso = gh.origin.lerp(pulso, mistura)
 		_ik_ossos(lado + "Arm", lado + "ForeArm", lado + "Hand", rel * pulso, polo)
+	_pega_base_ant[lado] = base.get_rotation_quaternion()
 	var pai := esq.get_bone_global_pose(fa).basis.orthonormalized()
 	var atual := esq.get_bone_global_pose(h).basis.orthonormalized()
 	var q := atual.get_rotation_quaternion().slerp(base.get_rotation_quaternion(), mistura)
@@ -414,6 +453,20 @@ func _mao_soltando(lado: String, ponto: Vector3, longe: Vector3, polo: Vector3, 
 	var local_pega := esq.get_bone_pose_rotation(h)
 	_ik_ossos(lado + "Arm", lado + "ForeArm", lado + "Hand", pulso.lerp(longe, sai), polo)
 	esq.set_bone_pose_rotation(h, local_pega.slerp(_rest_q[h] as Quaternion, sai))
+	esq.force_update_all_bone_transforms()
+
+
+## Fechamento por dedo ({"Index": 0.5, ...}); dedos que faltam no dicionário ficam empunhando.
+func _dedos_cada(lado: String, fecha: Dictionary) -> void:
+	for f in DEDOS:
+		var c: float = fecha.get(f, 1.0)
+		var p: Array = PEGA[f]
+		var r: Array = MAO_RELAXADA[f]
+		var a: Array = MAO_ABERTA[f]
+		for k in 3:
+			var g: float = lerpf(r[k], p[k], c) if c >= 0.0 else lerpf(r[k], a[k], -c)
+			var i: int = _ossos[lado + "Hand" + f + str(k + 1)]
+			esq.set_bone_pose_rotation(i, (_rest_q[i] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(g)))
 	esq.force_update_all_bone_transforms()
 
 
@@ -438,6 +491,8 @@ func animar(dt: float) -> void:
 	corpo.position = Vector3.ZERO
 	corpo.rotation = Vector3.ZERO
 	modelo.position.y = 0.0
+	modelo.position.z = 0.0
+	_s_dedos_esq = {}
 	var alvo_morte := 1.0 if l.morto else 0.0
 	_t_morte = move_toward(_t_morte, alvo_morte, dt * 2.5)
 	_medir_movimento(dt)
@@ -481,10 +536,11 @@ func animar(dt: float) -> void:
 	if l.acao == SaruCombate.SALTO and _s_esq_k > 0.0:
 		# troca de pegada: os dedos abrem primeiro e só então a mão sai da haste; o braço abre para equilibrar.
 		# Na volta a mão chega aberta à haste e os dedos fecham de novo em volta dela.
-		var aberta := Vector3(-0.55, 1.02 + modelo.position.y, -0.18)
+		var aberta := Vector3(-0.42, 1.0 + modelo.position.y, -0.24)
 		_mao_soltando("Left", _no_bastao(pega_z[1]), aberta, Vector3(-0.6, 0.3, 0.4), smoothstep(0.15, 1.0, _s_esq_k))
-		var k := _s_esq_k
-		_dedos("Left", lerpf(1.0, -1.0, smoothstep(0.0, 0.3, k)) if k < 0.65 else lerpf(-1.0, -0.3, smoothstep(0.65, 1.0, k)))
+		_dedos_cada("Left", _s_dedos_esq)
+	elif l.acao == SaruCombate.SALTO and not _s_dedos_esq.is_empty():
+		_dedos_cada("Left", _s_dedos_esq)
 	_aplicar_transicao(dt, pega_z, esq_livre)
 	_atualizar_rastro(l)
 	if l.acao != SaruCombate.SALTO:
@@ -800,12 +856,13 @@ func _pose_defesa(l: Lutador, dt: float) -> Array:
 ## O salto controla as duas camadas: pernas e quadril (IK dos pés no preparo e no pouso, FK no ar) e
 ## tronco, cabeça e braços; o IK das mãos vem depois, sobre a pose final (animar).
 const S_APOIO := 0.95           # ponta fincada a esta distância à frente (m)
-const S_SOLTA := Vector2(0.24, 0.4)   # fração do arco em que a ponta sai do chão
+const S_SOLTA := Vector2(0.15, 0.44)  # fração do arco em que a ponta sai do chão (com a saída dos pés)
 const S_GIRO := Vector2(0.33, 0.86)   # fração do arco da pirueta
 const S_ABRE := Vector2(0.74, 1.0)    # abre a pose para o pouso
 const S_GIRO_INCL := 30.0       # inclinação lateral do giro (graus)
 
 var _s_zesq := 0.3
+var _s_dedos_esq := {}           # fechamento por dedo da mão esquerda na troca de pegada (vazio = uniforme)
 var _s_esq_k := 0.0             # 0 = mão esquerda no bastão, 1 = braço aberto para equilibrar
 
 
@@ -871,8 +928,11 @@ func _pose_salto(l: Lutador) -> Array:
 		_rot("Spine1", Vector3.RIGHT, 6.0 * k)
 		_rot("Head", Vector3.RIGHT, -18.0 * k)
 		var toca := smoothstep(0.0, 0.65, u)                  # a ponta toca o chão em ~0,09 s e fica
-		ponta = _para_corpo(_s_ponta0.lerp(_s_apoio, toca) + Vector3.UP * 0.18 * sin(PI * toca))
 		pega = Vector3(0.1, 0.92, -0.32).lerp(Vector3(0.14, 0.98 + modelo.position.y, -0.12), k)
+		# o bastão gira na mão num arco (direção interpolada), da guarda até a ponta firmar no chão
+		var d0 := _para_corpo(_s_ponta0) - pega
+		var d1 := _para_corpo(_s_apoio) - pega
+		ponta = pega + d0.normalized().slerp(d1.normalized(), toca) * lerpf(d0.length(), d1.length(), toca)
 		tras = lerpf(0.75, 0.6, k)
 		z_esq = 0.24                    # mesma pegada da guarda: a mão esquerda não desliza
 	elif l.fase == "ar":
@@ -882,31 +942,38 @@ func _pose_salto(l: Lutador) -> Array:
 		var e := su * su * su * (su * (su * 6.0 - 15.0) + 10.0)
 		var giro := _s_yaw_fim * e
 		var env := sin(PI * su)
+		# 2. alavanca: com a ponta firme, o quadril passa à frente da pegada (o modelo avança em relação às mãos,
+		# que ficam na haste), o tronco recua e as pernas ficam para trás empurrando
+		var alav := smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.17, 0.36, s))
+		modelo.position.z = -0.17 * alav
 		_corpo_salto(giro, deg_to_rad(S_GIRO_INCL) * env, SaruCombate.altura_arco(l, s))
 		_s_ik_pernas = false
-		_salto_pernas_ar(s)
-		# 2. impulso: ombros e quadril passam por cima do apoio; o tronco vai de inclinado a ereto
-		var apoio := 1.0 - smoothstep(0.0, 0.3, s)
-		_rot("Hips", Vector3.RIGHT, 14.0 * apoio + 6.0 * env)
-		_rot("Spine", Vector3.RIGHT, 24.0 * apoio + 16.0 * env)        # 3. no giro: tronco enrolado (compacto)
-		_rot("Spine1", Vector3.RIGHT, 8.0 * env)
+		_salto_pernas_ar(s, alav)
+		var curva := lerpf(18.0, -16.0, smoothstep(0.0, 0.12, s)) * (1.0 - smoothstep(0.2, 0.36, s))
+		_rot("Hips", Vector3.RIGHT, -10.0 * alav + 8.0 * env)
+		_rot("Spine", Vector3.RIGHT, curva + 26.0 * env)          # 3. no meio do giro: enrolado (fechado)
+		_rot("Spine1", Vector3.RIGHT, -6.0 * alav + 12.0 * env)
 		# 3. pirueta: o quadril conduz e o peito vem atrás; o tronco inclina para o lado do giro
 		_rot("Hips", Vector3.UP, 26.0 * env)
 		_rot("Spine", Vector3.UP, -(26.0 + 16.0) * env)
-		_rot("Spine", Vector3(0, 0, 1), -14.0 * env)
-		_rot("Head", Vector3.RIGHT, -16.0 * apoio - 6.0)
+		_rot("Spine", Vector3(0, 0, 1), -16.0 * env)
+		_rot("Head", Vector3.RIGHT, 10.0 * alav - 6.0 - 8.0 * env)
 		_rot("Head", Vector3.UP, _salto_olhar(giro, su))
-		# bastão: fincado (ponta parada no mundo, mãos vão da frente para baixo do ombro) → recolhido na diagonal
+		# bastão fincado: a mão desce e recua pela haste conforme o quadril passa (cotovelos abrem, empurrando);
+		# a soltura gira a haste num arco contínuo até a diagonal rente ao corpo
 		var solta := smoothstep(S_SOLTA.x, S_SOLTA.y, s)
-		var pega_a := Vector3(0.14, 0.98 + modelo.position.y, -0.12).lerp(Vector3(0.06, 0.98, 0.0), smoothstep(0.0, 0.3, s))
+		var empurra := smoothstep(0.0, 0.2, s)
+		var pega_a := Vector3(0.14, 0.98 + modelo.position.y, -0.12).lerp(Vector3(0.16, 0.7, 0.16), empurra)
 		var ponta_a := _para_corpo(_s_apoio)
 		var pega_g := Vector3(0.1, 1.0, -0.14)
-		var ponta_g := pega_g + Vector3(-0.45, -0.75, 0.3).normalized() * 0.62    # diagonal rente ao corpo
+		var dir_g := Vector3(-0.45, -0.75, 0.3).normalized()
+		var dir_a := (ponta_a - pega_a).normalized()
+		var comp := lerpf((ponta_a - pega_a).length(), 0.62, solta)
 		pega = pega_a.lerp(pega_g, solta)
-		ponta = ponta_a.lerp(ponta_g, solta)
+		ponta = pega + dir_a.slerp(dir_g, solta) * comp
 		tras = lerpf(0.6, 0.78, solta)
 		# no apoio a mão esquerda desliza um pouco para perto da direita: o braço alcança com o corpo passando
-		z_esq = lerpf(lerpf(0.24, 0.17, smoothstep(0.0, 0.12, s)), 0.3, solta)
+		z_esq = lerpf(lerpf(0.24, 0.12, smoothstep(0.0, 0.12, s)), 0.3, smoothstep(0.5, 1.0, solta))
 		# abre antes do pouso: o bastão sai pela frente para a guarda e o braço esquerdo abre para equilibrar
 		var abre := smoothstep(S_ABRE.x, S_ABRE.y, s)
 		if abre > 0.0:
@@ -916,6 +983,12 @@ func _pose_salto(l: Lutador) -> Array:
 			ponta = pega_o + d * lerpf(0.62, 1.25, abre)
 			tras = lerpf(0.78, 0.75, abre)
 			_s_esq_k = abre
+			# soltura: os dedos abrem um depois do outro (indicador primeiro) antes de a mão deixar a haste
+			for i in 5:
+				var f: String = ["Index", "Middle", "Ring", "Pinky", "Thumb"][i]
+				var a0 := 0.04 * i
+				_s_dedos_esq[f] = lerpf(1.0, -1.0, smoothstep(a0, a0 + 0.22, abre)) if abre < 0.7 \
+					else lerpf(-1.0, -0.4, smoothstep(0.7, 1.0, abre))
 	else:
 		# 4. pouso elástico: o pé esquerdo toca primeiro e o joelho cede; o direito chega e firma a base
 		var r := clampf(l._t_fase() / P.salto_pouso, 0.0, 1.0)
@@ -942,7 +1015,13 @@ func _pose_salto(l: Lutador) -> Array:
 		ponta = pega + d * 1.25
 		tras = 0.75
 		z_esq = 0.26
-		_s_esq_k = 1.0 - smoothstep(0.15, 0.7, r)
+		# retomada: a mão chega aberta à haste (~r 0,4), a palma encosta e os dedos fecham em sequência
+		# (indicador, médio, anelar, mínimo) e o polegar fecha por último, por oposição
+		_s_esq_k = 1.0 - smoothstep(0.0, 0.55, r)
+		for i in 5:
+			var f: String = ["Index", "Middle", "Ring", "Pinky", "Thumb"][i]
+			var c0 := 0.45 + 0.06 * i
+			_s_dedos_esq[f] = lerpf(-1.0, 1.0, smoothstep(c0, c0 + 0.18, r))
 	var dir := ponta - pega
 	_bastao(pega, dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD, maxf(dir.length(), 0.3), tras)
 	_s_zesq = z_esq
@@ -959,23 +1038,28 @@ func _salto_arco_bastao(k: float) -> Vector3:
 
 ## Pernas no ar: empurram (estendem), o joelho esquerdo recolhe primeiro e o direito acompanha mais aberto;
 ## antes do pouso a esquerda estica para tocar o chão e a direita fica dobrada.
-func _salto_pernas_ar(s: float) -> void:
+func _salto_pernas_ar(s: float, alav := 0.0) -> void:
 	var push := smoothstep(0.0, 0.1, s)
-	var kl := smoothstep(0.1, 0.28, s)
-	var kr := smoothstep(0.17, 0.36, s)
-	var ol := smoothstep(0.7, 0.93, s)
-	var orr := smoothstep(0.8, 1.0, s)
-	var lt := lerpf(lerpf(lerpf(-35.0, -8.0, push), -105.0, kl), -24.0, ol)
-	var lk := lerpf(lerpf(lerpf(60.0, 12.0, push), 135.0, kl), 22.0, ol)
-	var rt := lerpf(lerpf(lerpf(-35.0, -4.0, push), -70.0, kr), -48.0, orr)
-	var rk := lerpf(lerpf(lerpf(60.0, 8.0, push), 112.0, kr), 72.0, orr)
+	var kl := smoothstep(0.14, 0.3, s)          # o joelho esquerdo recolhe primeiro...
+	var kr := smoothstep(0.22, 0.4, s)          # ...e o direito depois
+	var ol := smoothstep(0.66, 0.9, s)          # na descida a perna esquerda abre em direção ao chão
+	var orr := smoothstep(0.82, 1.0, s)
+	var lt := lerpf(lerpf(lerpf(-35.0, -8.0, push), -118.0, kl), -12.0, ol)
+	var lk := lerpf(lerpf(lerpf(60.0, 12.0, push), 145.0, kl), 10.0, ol)
+	var rt := lerpf(lerpf(lerpf(-35.0, -4.0, push), -98.0, kr), -55.0, orr)
+	var rk := lerpf(lerpf(lerpf(60.0, 8.0, push), 132.0, kr), 80.0, orr)
+	# alavanca: as pernas ficam para trás do quadril enquanto ele passa à frente da pegada
+	lt += 28.0 * alav * (1.0 - kl)
+	rt += 34.0 * alav * (1.0 - kr)
+	lk += 35.0 * alav * (1.0 - kl)
+	rk += 45.0 * alav * (1.0 - kr)
 	_rot("LeftUpLeg", Vector3.RIGHT, lt)
 	_rot("LeftLeg", Vector3.RIGHT, lk)
 	_rot("RightUpLeg", Vector3.RIGHT, rt)
 	_rot("RightLeg", Vector3.RIGHT, rk)
 	_rot("RightUpLeg", Vector3(0, 0, 1), -20.0 * kr * (1.0 - orr))     # joelho direito aberto para fora
 	_rot("LeftUpLeg", Vector3(0, 0, 1), -6.0 * kl * (1.0 - ol))
-	_rot("LeftFoot", Vector3.RIGHT, 20.0 * (push - kl) + 10.0 * ol)
+	_rot("LeftFoot", Vector3.RIGHT, 25.0 * (push - kl) + 18.0 * ol)    # pé esquerdo aponta para o chão
 	_rot("RightFoot", Vector3.RIGHT, 20.0 * (push - kr))
 
 
