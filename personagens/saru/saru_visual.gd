@@ -269,15 +269,16 @@ func _bastao(pega: Vector3, dir: Vector3, frente: float, tras: float, esp := 1.0
 	var a1 := frente * 0.45
 	var a2 := frente * 0.75
 	var tp := 0.07 * sqrt(esp)
-	_pos_tubo("t1", 0.0, -a1, 0.028 * esp)
+	var ep := minf(esp, ULT_PEGA_ESP)                  # trecho da empunhadura: cresce pouco
+	_pos_tubo("t1", 0.0, -a1, 0.028 * ep)
 	_pos_tubo("t2", -a1, -a2, 0.023 * esp)
 	_pos_tubo("t3", -a2, -(frente - tp), 0.018 * esp)
 	_pos_tubo("anel1", -a1 + 0.012, -a1 - 0.012, 0.033 * esp)
 	_pos_tubo("anel2", -a2 + 0.012, -a2 - 0.012, 0.028 * esp)
 	_pos_tubo("ponta", -(frente - tp), -frente, 0.034 * esp)       # ponteira mantém a espessura
-	_pos_tubo("tras", 0.0, tras - 0.06, 0.028 * esp)
-	_pos_tubo("ponta_tras", tras - 0.06, tras, 0.034 * esp)
-	_pos_tubo("faixa", -0.34, 0.1, 0.031 * esp)
+	_pos_tubo("tras", 0.0, tras - 0.06, 0.028 * ep)
+	_pos_tubo("ponta_tras", tras - 0.06, tras, 0.034 * ep)
+	_pos_tubo("faixa", -0.34, 0.1, 0.031 * ep)
 	_frente = frente
 	_bp = pega
 	_bd = d
@@ -369,13 +370,19 @@ func _ik_ossos(n_a: String, n_b: String, n_c: String, alvo_c: Vector3, polo_c: V
 
 
 func _maos_no_bastao(z_dir: float, z_esq: float, esq_livre := false) -> void:
+	# haste mais grossa na pegada (Bastão Colossal): os dedos abrem o suficiente para contornar a madeira
+	var fecha := lerpf(1.0, 0.78, clampf((_be_pega() - 1.0) / (ULT_PEGA_ESP - 1.0), 0.0, 1.0))
 	_empunhar("Right", _no_bastao(z_dir), Vector3(0.55, 0.7, 0.35))
-	_dedos("Right", 1.0)
+	_dedos("Right", fecha)
 	if not esq_livre:
 		_empunhar("Left", _no_bastao(z_esq), Vector3(-0.55, 0.7, 0.35))
-		_dedos("Left", 1.0)
+		_dedos("Left", fecha)
 	else:
 		_dedos("Left", 0.0)            # mão solta (golpes de uma mão): pose relaxada do modelo
+
+
+func _be_pega() -> float:
+	return minf(_be, ULT_PEGA_ESP)
 
 
 ## Leva a mão até o bastão com a haste dentro da palma: orienta a mão para o canal da palma (X local) seguir a
@@ -1472,38 +1479,135 @@ func _salto_olhar(giro: float, su: float) -> float:
 	return -minf(feito, 50.0) * (1.0 - lidera) + clampf(resta, 0.0, 80.0) * lidera
 
 
-## Saru_Ult_Start/Impact/Recover: salta no lugar, ergue o bastão, que cresce até o comprimento da faixa,
-## e o desce na linha travada; a ponta toca o chão no fim da faixa no instante do impacto.
+## Bastão Colossal (R) — Saru_Ult_Start/Impact/Recover. A direção trava ao apertar; o acerto é em
+## t = ult_preparo, na faixa de 0 até o alcance (até a parede). A pose segue os mesmos tempos:
+##   carga (ULT_CARGA): base aberta, joelhos flexionados, quadril baixo, haste junto ao corpo com o ombro
+##     direito atrás; cabeça e peito apontam para a faixa;
+##   subida (até ULT_PICO): o joelho esquerdo recolhe antes do direito, o tronco torce um pouco, a haste cresce
+##     acima e atrás da cabeça e o corpo inclina à frente como contrapeso; no alto a cabeça já procura a faixa;
+##   descida (até ult_preparo): o quadril puxa para baixo, os ombros trazem a haste com as duas mãos, a ponta
+##     acelera e toca o chão no fim da faixa exatamente no instante do acerto; pousa aberto e baixo, o joelho da
+##     frente carregando mais peso;
+##   recuperação: fica baixo enquanto a haste retrai, os cotovelos dobram, o quadril sobe e volta à guarda.
+## Pernas por IK o tempo todo: os pés ficam fincados na carga e no pouso e recolhem no ar.
+const ULT_CARGA := 0.24           # fim da carga (s)
+const ULT_SAI := Vector2(0.24, 0.29)   # cada pé sai do chão (esquerdo primeiro, direito depois)
+const ULT_PICO := 0.56            # ponto mais alto (s)
+const ULT_POUSO := 0.79           # os pés voltam ao chão, logo antes do impacto
+const ULT_ALTURA := 0.8           # altura do salto (m)
+const ULT_PEGA_ESP := 1.3         # espessura máxima do trecho da empunhadura (o resto do bastão cresce mais)
+
+var _ult_esp := 1.0
+
 func _pose_ult(l: Lutador) -> Array:
 	var P := SaruCombate.par(l)
 	var t := l.acao_t
 	var L := float(l.dados.get("alcance", P.ult_alcance))
-	var up := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(0.62, P.ult_preparo, t))
-	corpo.position.y = 0.9 * up
-	var cresce := smoothstep(0.25, 0.7, t)
-	var desce := smoothstep(0.68, P.ult_preparo, t)
-	var volta := 0.0
+	var T := P.ult_preparo
+	_s_ik_pernas = true
+	# direção travada no Corpo (descontado o giro visual) e a origem do golpe
+	var mira: Vector3 = l.dados.get("dir", l.frente())
+	var dc := corpo.global_basis.inverse() * mira
+	dc.y = 0.0
+	dc = dc.normalized()
+	var lado := dc.cross(Vector3.UP).normalized()          # direita do golpe
+	var origem := corpo.global_transform.affine_inverse() * l.global_position
+	origem.y = 0.0
+	# tempos
+	var carga := smoothstep(0.0, ULT_CARGA, t)
+	var sobe := clampf((t - ULT_CARGA) / (ULT_PICO - ULT_CARGA), 0.0, 1.0)
+	var desce := clampf((t - ULT_PICO) / (T - ULT_PICO), 0.0, 1.0)
+	var r := 0.0
 	if l.fase == "recuperacao":
-		volta = smoothstep(0.0, P.ult_recuperacao * 0.7, l._t_fase())
-	var esp := lerpf(1.0, 2.6, cresce) * (1.0 - volta) + volta
-	var pega := Vector3(0.05, lerpf(1.25, 1.05, desce), lerpf(-0.12, -0.35, desce))
-	# do alto (quase vertical, levemente para trás) até a ponta no chão no fim da faixa
-	var chao := Vector3(0.0, 0.05, -L) - pega
-	var dir := Vector3(0.0, 1.0, 0.18).normalized().slerp(chao.normalized(), desce)
-	var frente := lerpf(1.25, chao.length(), cresce)
-	if volta > 0.0:
-		frente = lerpf(chao.length(), 1.25, volta)
-		dir = chao.normalized().slerp(Vector3(-0.86, 0.36, -0.38).normalized(), volta)
-	_rot("Spine", Vector3.RIGHT, lerpf(-14.0, 34.0, desce) * (1.0 - volta))
-	_rot("Head", Vector3.RIGHT, lerpf(-10.0, -24.0, desce))
-	var dobra := maxf(1.0 - up, 0.0) * 0.8 + desce * 0.4
-	_pernas(0.0, 0.0)
-	_rot("LeftUpLeg", Vector3.RIGHT, -40.0 * dobra - 20.0 * up)
-	_rot("RightUpLeg", Vector3.RIGHT, -30.0 * dobra - 50.0 * up)
-	_rot("LeftLeg", Vector3.RIGHT, 70.0 * dobra + 40.0 * up)
-	_rot("RightLeg", Vector3.RIGHT, 60.0 * dobra + 80.0 * up)
-	modelo.position.y = -0.12 * dobra
-	_bastao(pega, dir, frente, 0.6, esp)
+		r = clampf(l._t_fase() / P.ult_recuperacao, 0.0, 1.0)
+	elif l.fase == "impacto":
+		r = 0.0
+	# altura do corpo: sai do chão, sobe desacelerando e cai acelerando (puxado pela haste)
+	var h := 0.0
+	if t > ULT_CARGA and t < ULT_POUSO:
+		if t < ULT_PICO:
+			var a := (t - ULT_CARGA) / (ULT_PICO - ULT_CARGA)
+			h = ULT_ALTURA * (1.0 - (1.0 - a) * (1.0 - a))
+		else:
+			var b := (t - ULT_PICO) / (ULT_POUSO - ULT_PICO)
+			h = ULT_ALTURA * (1.0 - b * b)
+	corpo.position.y = h
+	# pés: no chão (compensando a altura do corpo) ou recolhidos; esquerdo sai antes, direito pousa primeiro
+	var ar_e := smoothstep(ULT_SAI.x - 0.02, ULT_SAI.x + 0.06, t) * (1.0 - smoothstep(ULT_POUSO - 0.06, ULT_POUSO, t))
+	var ar_d := smoothstep(ULT_SAI.y - 0.02, ULT_SAI.y + 0.06, t) * (1.0 - smoothstep(ULT_POUSO - 0.09, ULT_POUSO - 0.03, t))
+	var tuck_e := 0.42 * smoothstep(ULT_SAI.x, ULT_PICO - 0.08, t)
+	var tuck_d := 0.3 * smoothstep(ULT_SAI.y + 0.04, ULT_PICO, t)
+	var base_e := Vector3(-0.17, 0.0, -0.14)
+	var base_d := Vector3(0.17, 0.0, 0.13)
+	var carga_e := Vector3(-0.27, 0.0, -0.2)
+	var carga_d := Vector3(0.27, 0.0, 0.22)
+	var pouso_e := Vector3(-0.3, 0.0, -0.4)              # frente: recebe mais peso
+	var pouso_d := Vector3(0.3, 0.0, 0.32)
+	var chega := smoothstep(ULT_PICO, ULT_POUSO, t)       # os pés vão abrindo para o pouso durante a descida
+	var volta_base := smoothstep(0.35, 0.95, r)
+	var pe_e := base_e.lerp(carga_e, carga).lerp(pouso_e, chega).lerp(base_e, volta_base)
+	var pe_d := base_d.lerp(carga_d, carga).lerp(pouso_d, chega).lerp(base_d, volta_base)
+	pe_e.y = ALT_TORNOZELO - h + ar_e * (h + tuck_e)
+	pe_d.y = ALT_TORNOZELO - h + ar_d * (h + tuck_d)
+	pe_e.z -= 0.08 * ar_e
+	pe_d.z += 0.05 * ar_d
+	_alvos_pe["Left"] = [origem + pe_e, -25.0 * ar_e]
+	_alvos_pe["Right"] = [origem + pe_d, -35.0 * ar_d + 15.0 * carga * (1.0 - ar_d) * (1.0 - chega)]
+	# quadril: baixo na carga, solto no ar, bem baixo no impacto; sobe na recuperação
+	var baixo := 0.2 * carga * (1.0 - smoothstep(ULT_CARGA, ULT_CARGA + 0.08, t)) \
+		+ 0.27 * smoothstep(ULT_POUSO - 0.04, T, t) * (1.0 - smoothstep(0.3, 0.95, r))
+	modelo.position.y = -baixo
+	# tronco: ombro direito atrás na carga, torção curta na subida, contrapeso à frente, arco no alto,
+	# dobra na descida; a cabeça mira a faixa
+	var torce := sin(PI * sobe) * (1.0 - desce)
+	var e := desce * desce * (3.0 - 2.0 * desce)
+	var pitch := 12.0 * carga
+	if t >= ULT_CARGA:
+		pitch = lerpf(12.0, 10.0, sobe) - 22.0 * smoothstep(0.65, 1.0, sobe) * (1.0 - e) + 44.0 * e
+	pitch = lerpf(pitch, 8.0, smoothstep(0.2, 0.9, r))
+	var yaw := -16.0 * carga * (1.0 - sobe) + 14.0 * torce
+	yaw *= 1.0 - smoothstep(0.0, 0.5, desce)
+	_rot("Hips", Vector3.UP, yaw * 0.6)
+	_rot("Spine", Vector3.UP, yaw * 0.4)
+	_rot("Spine", Vector3.FORWARD, 9.0 * torce)
+	_rot("Hips", Vector3.RIGHT, 8.0 * carga * (1.0 - sobe) + 12.0 * e * (1.0 - r))
+	_rot("Spine", Vector3.RIGHT, pitch * 0.6)
+	_rot("Spine1", Vector3.RIGHT, pitch * 0.3)
+	_rot("Head", Vector3.UP, -yaw)
+	_rot("Head", Vector3.RIGHT, -pitch * 0.55 + 16.0 * smoothstep(0.6, 1.0, sobe) * (1.0 - desce) + 6.0 * carga)
+	# arma: junto ao corpo na carga; cresce acima e atrás da cabeça na subida; desce até o fim da faixa
+	var chao := origem + dc * L + Vector3.UP * 0.05
+	var y_ombro := 1.12 - baixo
+	var pega_carga := origem + lado * 0.2 + Vector3.UP * (y_ombro - 0.15) + dc * 0.06
+	var pega_alto := origem + lado * 0.06 + Vector3.UP * (y_ombro + 0.42) + dc * 0.12
+	var pega_pico := origem + lado * 0.04 + Vector3.UP * (y_ombro + 0.36) + dc * 0.18
+	var pega_imp := origem + lado * 0.05 + Vector3.UP * (y_ombro - 0.2) + dc * 0.42
+	var pega := pega_carga.lerp(pega_alto, smoothstep(0.0, 0.7, sobe)).lerp(pega_pico, smoothstep(0.7, 1.0, sobe))
+	pega = pega.lerp(pega_imp, e)
+	# ângulo da haste no plano vertical da faixa: 0 = vertical, + = para a frente, - = para trás
+	var phi := lerpf(-8.0, -18.0, carga) + (-30.0 + 12.0) * smoothstep(0.0, 1.0, sobe)
+	var dir := (Vector3.UP * cos(deg_to_rad(phi)) + dc * sin(deg_to_rad(phi)) + lado * 0.12 * (1.0 - e)).normalized()
+	var para_chao := (chao - pega).normalized()
+	# a descida acelera até o fim: a ponta percorre o arco de trás até o chão
+	var arco := desce * desce * desce * (2.0 - desce)          # lenta no começo, rápida no fim, chega em 1 no acerto
+	dir = dir.slerp(para_chao, arco).normalized()
+	var crescer := smoothstep(0.1, 0.9, sobe)
+	var frente := lerpf(1.25, chao.distance_to(pega) * 0.55, crescer)
+	frente = lerpf(frente, chao.distance_to(pega), arco)
+	var esp := lerpf(1.0, 2.6, crescer)
+	if t >= T:
+		# impacto e recuperação: a ponta fica no fim da faixa, depois a haste retrai e volta à guarda
+		dir = para_chao
+		frente = chao.distance_to(pega)
+		var retrai := smoothstep(0.12, 0.6, r)
+		var guarda := smoothstep(0.45, 1.0, r)
+		frente = lerpf(frente, 1.25, retrai)
+		esp = lerpf(2.6, 1.0, retrai)
+		var pega_g := Vector3(0.1, 0.92 - baixo, -0.32)
+		pega = pega.lerp(pega_imp.lerp(pega_g, 0.5), retrai).lerp(pega_g, guarda)
+		dir = dir.slerp(Vector3(-0.92, 0.25, -0.3).normalized(), guarda).normalized()
+	_ult_esp = minf(esp, ULT_PEGA_ESP)
+	_bastao(pega, dir, frente, lerpf(0.6, 0.75, smoothstep(0.45, 1.0, r)), esp)
 	return [0.0, 0.3]
 
 
@@ -1514,7 +1618,7 @@ func _atualizar_rastro(l: Lutador) -> void:
 		or (l.acao == SaruCombate.ULT and l.acao_t > 0.68 and l.fase != "recuperacao")
 	var ponta := bastao.global_transform * Vector3(0, 0, -_frente)
 	var meio := bastao.global_transform * Vector3(0, 0, -_frente * 0.55)
-	if ativo:
+	if ativo and not Jogo.args.has("sem_efeitos"):          # o rastro é efeito visual
 		_rastro_pts.push_front([ponta, meio, 0.0])
 	for p in _rastro_pts:
 		p[2] += get_process_delta_time()
