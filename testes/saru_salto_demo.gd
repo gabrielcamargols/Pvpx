@@ -18,9 +18,10 @@ const ROTEIRO := [
 	[1.1, 2.7, 1, Vector2.ZERO, -1, "espaço aberto: volta à guarda"],
 	[2.7, 3.6, 2, Vector2.ZERO, -1, "junto ao adversário"],
 	[3.6, 3.7, 2, Vector2(0, 1), 3, "junto ao adversário: salto"],
-	[3.7, 4.0, 2, Vector2.ZERO, -1, "junto ao adversário: salto"],
-	[4.0, 5.6, 2, Vector2(-1, 0), -1, "pouso e movimento"],
-	[5.6, 6.6, 2, Vector2.ZERO, -1, "guarda"],
+	[3.7, 5.6, 2, Vector2.ZERO, -1, "junto ao adversário: volta à guarda"],
+	[5.6, 6.4, 3, Vector2.ZERO, -1, "espaço aberto"],
+	[6.4, 6.5, 3, Vector2(0, 1), 3, "salto emendando na corrida"],
+	[6.5, 8.4, 3, Vector2(0, 1), -1, "salto emendando na corrida"],
 ]
 
 
@@ -61,9 +62,9 @@ func _ready() -> void:
 func _caso_inicio(c: int) -> void:
 	var s := p.lutadores[0]
 	var o := p.lutadores[1]
-	if c == 1:
-		s.reiniciar(Vector3(-9.0, 0.05, 0.0), -PI * 0.5)
-		o.reiniciar(Vector3(9.0, 0.05, 2.5), PI * 0.5)
+	if c == 1 or c == 3:
+		s.reiniciar(Vector3(-11.0, 0.05, 0.0), -PI * 0.5)
+		o.reiniciar(Vector3(9.0, 0.05, 6.0), PI * 0.5)
 	else:
 		s.reiniciar(Vector3(0.5, 0.05, 0.0), -PI * 0.5)
 		o.reiniciar(Vector3(3.3, 0.05, 0.0), PI * 0.5)
@@ -98,7 +99,7 @@ func _pilotar() -> void:
 	info.text = "%s%s\nfase: %s   t = %.2f s" % [(rot + " — ") if rot != "" else "", seg[5], fase, s.acao_t if s.acao != "" else 0.0]
 	if _log:
 		_log.store_line("%d %s %.3f" % [_quadro, fase, s.acao_t])
-	if t > 6.6:
+	if t > 8.4:
 		_log.close()
 		get_tree().quit()
 
@@ -106,11 +107,11 @@ func _pilotar() -> void:
 func _process(_dt: float) -> void:
 	if cam_perfil and p and not p.lutadores.is_empty():
 		var s := p.lutadores[0]
-		var alvo := Vector3(s.global_position.x, 1.25, s.global_position.z)
-		var dest := alvo + Vector3(0.0, 0.2, 6.0)
+		var alvo := Vector3(s.global_position.x, 1.05, s.global_position.z)
+		var dest := alvo + Vector3(0.0, 0.25, 6.4)
 		if t < 0.05 or _salto_corte():
 			cam_perfil.global_position = dest
-		cam_perfil.global_position = cam_perfil.global_position.lerp(dest, 0.15)
+		cam_perfil.global_position = dest          # acompanha exato: no salto ele anda 4,5 m em 0,38 s
 		cam_perfil.look_at(alvo)
 
 
