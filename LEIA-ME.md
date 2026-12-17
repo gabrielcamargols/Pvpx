@@ -9,7 +9,7 @@ Arena 1v1 em terceira pessoa para celular e PC. Personagens: Pantera Cinza, Gole
 Funciona no celular e no PC. O jogo detecta o aparelho: no computador abre com teclado e mouse e a HUD
 do PC; no celular e no tablet, com o joystick virtual e os botões de toque. Dá para trocar em
 Configurações → Jogo → Controles.
-No navegador existe só o modo Treino: o jogo em rede usa ENet (UDP), que navegadores não suportam.
+No navegador dá para jogar online com um amigo por código de sala (WebRTC; sinalização pelo servidor público do PeerJS). A sala por IP (ENet) continua só no app.
 A versão web usa o renderizador Compatibility (WebGL 2), mais simples que o Mobile do app.
 
 Para publicar uma versão nova: exporte com o preset **Web** (`godot --headless --path . --export-release "Web" ../build/web/index.html`)
@@ -48,7 +48,8 @@ O logo é `assets/ui/logo_pvpx.png`; as imagens de referência estão em `docs/r
 ## Modos
 
 - **Treino (contra o computador):** **Jogar** no menu → escolha o seu personagem e o do oponente → Lutar.
-- **Jogar com um amigo (mesma rede Wi-Fi):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
+- **Jogar com um amigo pela internet:** um toca em *Criar sala online* e passa o código de 4 letras (ou toca em *Copiar convite* e manda o link `...?sala=CÓDIGO`); o outro digita o código e toca em *Entrar*.
+- **Jogar com um amigo (mesma rede Wi-Fi, só no app):** um aparelho toca em *Criar sala* e mostra o IP; o outro digita o IP e toca em *Entrar*. Cada um escolhe o personagem e o anfitrião toca em *COMEÇAR*. No fim, os dois tocam em *Revanche*.
   Porta usada: 7777 (UDP).
 
 ## Câmera de combate
